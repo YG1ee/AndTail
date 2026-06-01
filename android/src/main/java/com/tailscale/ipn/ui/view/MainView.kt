@@ -3,6 +3,8 @@
 package com.tailscale.ipn.ui.view
 
 import android.os.Build
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,6 +48,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import com.tailscale.ipn.ui.model.SettingPreset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -123,7 +129,7 @@ data class MainViewNavigation(
     val onNavigateToSearch: () -> Unit,
 )
 
-@OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun MainView(
     loginAtUrl: (String) -> Unit,
@@ -132,6 +138,7 @@ fun MainView(
     appViewModel: AppViewModel
 ) {
   val currentPingDevice by viewModel.pingViewModel.peer.collectAsState()
+  val context = LocalContext.current
   val healthIcon by viewModel.healthIcon.collectAsState()
 
   LoadingIndicator.Wrap {
@@ -198,8 +205,64 @@ fun MainView(
                 },
                 trailingContent = {
                   Box(modifier = Modifier.padding(8.dp), contentAlignment = Alignment.CenterEnd) {
-                    when (user) {
-                      null -> SettingsButton { navigation.onNavigateToSettings() }
+                    when {
+                      user == null -> SettingsButton { navigation.onNavigateToSettings() }
+                      state == Ipn.State.Running -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                          // Preset dropdown
+                          Box {
+                            TextButton(onClick = { viewModel.showPresetMenu.set(!viewModel.showPresetMenu.value) }) {
+                              Text(stringResource(R.string.preset_button))
+                            }
+                            DropdownMenu(
+                                expanded = viewModel.showPresetMenu.value,
+                                onDismissRequest = { viewModel.showPresetMenu.set(false) },
+                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer),
+                            ) {
+                              DropdownMenuItem(
+                                  onClick = {
+                                    viewModel.showPresetMenu.set(false)
+                                    viewModel.showAddPresetDialog.set(true)
+                                  },
+                                  text = { Text(stringResource(R.string.preset_add)) },
+                              )
+                              HorizontalDivider()
+                              val presetList by viewModel.presets.collectAsState()
+                              if (presetList.isEmpty()) {
+                                DropdownMenuItem(
+                                    onClick = {},
+                                    text = { Text(stringResource(R.string.preset_empty_list)) },
+                                    enabled = false,
+                                )
+                              } else {
+                                presetList.forEach { preset ->
+                                  DropdownMenuItem(
+                                      onClick = { /* handled by combinedClickable */ },
+                                      text = { Text(preset.name) },
+                                      modifier = Modifier.combinedClickable(
+                                        onClick = {
+                                          viewModel.showPresetMenu.set(false)
+                                          viewModel.selectedPresetForApply.set(preset)
+                                          viewModel.showApplyConfirmDialog.set(true)
+                                        },
+                                        onLongClick = {
+                                          viewModel.showPresetMenu.set(false)
+                                          viewModel.selectedPresetForAction.set(preset)
+                                          viewModel.showActionDialog.set(true)
+                                        }
+                                      ),
+                                  )
+                                }
+                              }
+                            }
+                          }
+                          Avatar(
+                              profile = user,
+                              size = 36,
+                              { navigation.onNavigateToSettings() },
+                              isFocusable = true)
+                        }
+                      }
                       else -> {
                         Avatar(
                             profile = user,
@@ -246,12 +309,205 @@ fun MainView(
                     { viewModel.showVPNPermissionLauncherIfUnauthorized() })
               }
             }
+
           }
       currentPingDevice?.let { _ ->
         ModalBottomSheet(onDismissRequest = { viewModel.onPingDismissal() }) {
           PingView(model = viewModel.pingViewModel)
         }
       }
+
+    // ── Add Current dialog ──
+    if (viewModel.showAddPresetDialog.value) {
+      var presetName by remember { mutableStateOf("") }
+      AlertDialog(
+          onDismissRequest = { viewModel.showAddPresetDialog.set(false) },
+          title = { Text(stringResource(R.string.preset_add_title)) },
+          text = {
+            OutlinedTextField(
+                value = presetName,
+                onValueChange = { presetName = it },
+                label = { Text(stringResource(R.string.preset_name_hint)) },
+                singleLine = true,
+            )
+          },
+          confirmButton = {
+            TextButton(onClick = {
+              if (presetName.isNotBlank()) {
+                // If it fails due to duplicate, the ViewModel should handle it,
+                // but since it returns Unit, we just close the dialog here.
+                // Or maybe we can check if it already exists?
+                val exists = viewModel.presets.value.any { it.name == presetName }
+                if (exists) {
+                  Toast.makeText(context, "Preset with this name already exists", Toast.LENGTH_SHORT).show()
+                } else {
+                  viewModel.addPreset(presetName)
+                  viewModel.showAddPresetDialog.set(false)
+                }
+              }
+            }) {
+              Text(stringResource(android.R.string.ok))
+            }
+          },
+          dismissButton = {
+            TextButton(onClick = { viewModel.showAddPresetDialog.set(false) }) {
+              Text(stringResource(R.string.cancel))
+            }
+          },
+      )
+    }
+
+    // ── Apply confirmation dialog ──
+    if (viewModel.showApplyConfirmDialog.value) {
+      val selectedPreset = viewModel.selectedPresetForApply.value
+      AlertDialog(
+          onDismissRequest = { viewModel.showApplyConfirmDialog.set(false) },
+          title = { Text(stringResource(R.string.preset_apply_title)) },
+          text = {
+            Text(stringResource(R.string.preset_apply_message, selectedPreset?.name ?: ""))
+          },
+          confirmButton = {
+            TextButton(onClick = {
+              selectedPreset?.let { viewModel.applyPreset(it) }
+              viewModel.showApplyConfirmDialog.set(false)
+            }) {
+              Text(stringResource(R.string.preset_apply_confirm))
+            }
+          },
+          dismissButton = {
+            TextButton(onClick = { viewModel.showApplyConfirmDialog.set(false) }) {
+              Text(stringResource(R.string.cancel))
+            }
+          },
+      )
+    }
+
+    // ── Action dialog (Edit / Export / Import / Delete) ──
+    if (viewModel.showActionDialog.value) {
+      val actionPreset = viewModel.selectedPresetForAction.value
+      AlertDialog(
+          onDismissRequest = { viewModel.showActionDialog.set(false) },
+          title = { Text(actionPreset?.name ?: "") },
+          text = {
+            Column {
+              TextButton(onClick = {
+                viewModel.showActionDialog.set(false)
+                viewModel.showRenameDialog.set(true)
+              }) {
+                Text(stringResource(R.string.preset_rename))
+              }
+              TextButton(onClick = {
+                viewModel.showActionDialog.set(false)
+                actionPreset?.let { viewModel.triggerExport(it.name) }
+              }) {
+                Text(stringResource(R.string.preset_export))
+              }
+              TextButton(onClick = {
+                viewModel.showActionDialog.set(false)
+                viewModel.triggerImport()
+              }) {
+                Text(stringResource(R.string.preset_import))
+              }
+              TextButton(onClick = {
+                viewModel.showActionDialog.set(false)
+                viewModel.showDeleteConfirmDialog.set(true)
+              }) {
+                Text(stringResource(R.string.preset_delete))
+              }
+            }
+          },
+          confirmButton = {},
+          dismissButton = {
+            TextButton(onClick = { viewModel.showActionDialog.set(false) }) {
+              Text(stringResource(R.string.cancel))
+            }
+          },
+      )
+    }
+
+    // ── Rename dialog ──
+    if (viewModel.showRenameDialog.value) {
+      val renamePreset = viewModel.selectedPresetForAction.value
+      var newName by remember { mutableStateOf(renamePreset?.name ?: "") }
+      AlertDialog(
+          onDismissRequest = { viewModel.showRenameDialog.set(false) },
+          title = { Text(stringResource(R.string.preset_rename_title)) },
+          text = {
+            OutlinedTextField(
+                value = newName,
+                onValueChange = { newName = it },
+                label = { Text(stringResource(R.string.preset_name_hint)) },
+                singleLine = true,
+            )
+          },
+          confirmButton = {
+            TextButton(onClick = {
+              if (newName.isNotBlank() && renamePreset != null) {
+                val result = viewModel.renamePreset(renamePreset.name, newName)
+                if (result.isSuccess) {
+                  viewModel.showRenameDialog.set(false)
+                } else {
+                  Toast.makeText(context, result.exceptionOrNull()?.message ?: "Error", Toast.LENGTH_SHORT).show()
+                }
+              }
+            }) {
+              Text(stringResource(android.R.string.ok))
+            }
+          },
+          dismissButton = {
+            TextButton(onClick = { viewModel.showRenameDialog.set(false) }) {
+              Text(stringResource(R.string.cancel))
+            }
+          },
+      )
+    }
+
+    // ── Delete confirmation dialog ──
+    if (viewModel.showDeleteConfirmDialog.value) {
+      val deletePreset = viewModel.selectedPresetForAction.value
+      AlertDialog(
+          onDismissRequest = { viewModel.showDeleteConfirmDialog.set(false) },
+          title = { Text(stringResource(R.string.preset_delete_title)) },
+          text = {
+            Text(stringResource(R.string.preset_delete_confirm, deletePreset?.name ?: ""))
+          },
+          confirmButton = {
+            TextButton(onClick = {
+              deletePreset?.let { viewModel.deletePreset(it.name) }
+              viewModel.showDeleteConfirmDialog.set(false)
+            }) {
+              Text(stringResource(R.string.preset_delete))
+            }
+          },
+          dismissButton = {
+            TextButton(onClick = { viewModel.showDeleteConfirmDialog.set(false) }) {
+              Text(stringResource(R.string.cancel))
+            }
+          },
+      )
+    }
+
+    // ── Import overwrite dialog ──
+    if (viewModel.showOverwriteDialog.value) {
+      val overwritePreset = viewModel.pendingImportPreset.value
+      AlertDialog(
+          onDismissRequest = { viewModel.cancelImportOverwrite() },
+          title = { Text(stringResource(R.string.preset_overwrite_title)) },
+          text = {
+            Text(stringResource(R.string.preset_overwrite_message, overwritePreset?.name ?: ""))
+          },
+          confirmButton = {
+            TextButton(onClick = { viewModel.confirmImportOverwrite() }) {
+              Text(stringResource(R.string.preset_overwrite_confirm))
+            }
+          },
+          dismissButton = {
+            TextButton(onClick = { viewModel.cancelImportOverwrite() }) {
+              Text(stringResource(R.string.cancel))
+            }
+          },
+      )
+    }
     }
   }
 }
