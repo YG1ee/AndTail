@@ -143,6 +143,16 @@ fun MainView(
 
   LoadingIndicator.Wrap {
     Scaffold(contentWindowInsets = WindowInsets.Companion.statusBars) { paddingInsets ->
+      val showPresetMenu by viewModel.showPresetMenu.collectAsState()
+      val showAddPresetDialog by viewModel.showAddPresetDialog.collectAsState()
+      val showApplyConfirmDialog by viewModel.showApplyConfirmDialog.collectAsState()
+      val selectedPresetForApply by viewModel.selectedPresetForApply.collectAsState()
+      val showActionDialog by viewModel.showActionDialog.collectAsState()
+      val selectedPresetForAction by viewModel.selectedPresetForAction.collectAsState()
+      val showRenameDialog by viewModel.showRenameDialog.collectAsState()
+      val showDeleteConfirmDialog by viewModel.showDeleteConfirmDialog.collectAsState()
+      val showOverwriteDialog by viewModel.showOverwriteDialog.collectAsState()
+      val pendingImportPreset by viewModel.pendingImportPreset.collectAsState()
       Column(
           modifier = Modifier.fillMaxWidth().padding(paddingInsets),
           verticalArrangement = Arrangement.Center) {
@@ -211,11 +221,11 @@ fun MainView(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                           // Preset dropdown
                           Box {
-                            TextButton(onClick = { viewModel.showPresetMenu.set(!viewModel.showPresetMenu.value) }) {
+                            TextButton(onClick = { viewModel.showPresetMenu.set(!showPresetMenu) }) {
                               Text(stringResource(R.string.preset_button))
                             }
                             DropdownMenu(
-                                expanded = viewModel.showPresetMenu.value,
+                                expanded = showPresetMenu,
                                 onDismissRequest = { viewModel.showPresetMenu.set(false) },
                                 modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer),
                             ) {
@@ -318,7 +328,7 @@ fun MainView(
       }
 
     // ── Add Current dialog ──
-    if (viewModel.showAddPresetDialog.value) {
+    if (showAddPresetDialog) {
       var presetName by remember { mutableStateOf("") }
       AlertDialog(
           onDismissRequest = { viewModel.showAddPresetDialog.set(false) },
@@ -355,8 +365,8 @@ fun MainView(
     }
 
     // ── Apply confirmation dialog ──
-    if (viewModel.showApplyConfirmDialog.value) {
-      val selectedPreset = viewModel.selectedPresetForApply.value
+    if (showApplyConfirmDialog) {
+      val selectedPreset = selectedPresetForApply
       AlertDialog(
           onDismissRequest = { viewModel.showApplyConfirmDialog.set(false) },
           title = { Text(stringResource(R.string.preset_apply_title)) },
@@ -380,8 +390,8 @@ fun MainView(
     }
 
     // ── Action dialog (Edit / Export / Import / Delete) ──
-    if (viewModel.showActionDialog.value) {
-      val actionPreset = viewModel.selectedPresetForAction.value
+    if (showActionDialog) {
+      val actionPreset = selectedPresetForAction
       AlertDialog(
           onDismissRequest = { viewModel.showActionDialog.set(false) },
           title = { Text(actionPreset?.name ?: "") },
@@ -423,8 +433,8 @@ fun MainView(
     }
 
     // ── Rename dialog ──
-    if (viewModel.showRenameDialog.value) {
-      val renamePreset = viewModel.selectedPresetForAction.value
+    if (showRenameDialog) {
+      val renamePreset = selectedPresetForAction
       var newName by remember { mutableStateOf(renamePreset?.name ?: "") }
       AlertDialog(
           onDismissRequest = { viewModel.showRenameDialog.set(false) },
@@ -460,8 +470,8 @@ fun MainView(
     }
 
     // ── Delete confirmation dialog ──
-    if (viewModel.showDeleteConfirmDialog.value) {
-      val deletePreset = viewModel.selectedPresetForAction.value
+    if (showDeleteConfirmDialog) {
+      val deletePreset = selectedPresetForAction
       AlertDialog(
           onDismissRequest = { viewModel.showDeleteConfirmDialog.set(false) },
           title = { Text(stringResource(R.string.preset_delete_title)) },
@@ -485,8 +495,8 @@ fun MainView(
     }
 
     // ── Import overwrite dialog ──
-    if (viewModel.showOverwriteDialog.value) {
-      val overwritePreset = viewModel.pendingImportPreset.value
+    if (showOverwriteDialog) {
+      val overwritePreset = pendingImportPreset
       AlertDialog(
           onDismissRequest = { viewModel.cancelImportOverwrite() },
           title = { Text(stringResource(R.string.preset_overwrite_title)) },
