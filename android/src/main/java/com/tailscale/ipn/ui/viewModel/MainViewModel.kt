@@ -296,7 +296,7 @@ class MainViewModel(private val appViewModel: AppViewModel) : IpnViewModel() {
     val result = getPresetStore().save(preset)
     result.fold(
       onSuccess = { refreshPresets() },
-      onFailure = { }
+      onFailure = { e -> android.util.Log.w("MainViewModel", "addPreset failed: ${e.message}") }
     )
   }
 
