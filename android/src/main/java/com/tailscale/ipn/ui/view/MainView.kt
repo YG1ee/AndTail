@@ -334,12 +334,9 @@ fun MainView(
           confirmButton = {
             TextButton(onClick = {
               if (presetName.isNotBlank()) {
-                // If it fails due to duplicate, the ViewModel should handle it,
-                // but since it returns Unit, we just close the dialog here.
-                // Or maybe we can check if it already exists?
                 val exists = viewModel.presets.value.any { it.name == presetName }
                 if (exists) {
-                  Toast.makeText(context, "Preset with this name already exists", Toast.LENGTH_SHORT).show()
+                  Toast.makeText(context, context.getString(R.string.preset_duplicate_error, presetName), Toast.LENGTH_SHORT).show()
                 } else {
                   viewModel.addPreset(presetName)
                   viewModel.showAddPresetDialog.set(false)
