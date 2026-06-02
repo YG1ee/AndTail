@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Close
@@ -247,20 +248,21 @@ fun MainView(
                               } else {
                                 presetList.forEach { preset ->
                                   DropdownMenuItem(
-                                      onClick = { /* handled by combinedClickable */ },
+                                      onClick = {
+                                        viewModel.showPresetMenu.set(false)
+                                        viewModel.selectedPresetForApply.set(preset)
+                                        viewModel.showApplyConfirmDialog.set(true)
+                                      },
                                       text = { Text(preset.name) },
-                                      modifier = Modifier.combinedClickable(
-                                        onClick = {
-                                          viewModel.showPresetMenu.set(false)
-                                          viewModel.selectedPresetForApply.set(preset)
-                                          viewModel.showApplyConfirmDialog.set(true)
-                                        },
-                                        onLongClick = {
+                                      trailingIcon = {
+                                        IconButton(onClick = {
                                           viewModel.showPresetMenu.set(false)
                                           viewModel.selectedPresetForAction.set(preset)
                                           viewModel.showActionDialog.set(true)
+                                        }) {
+                                          Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.preset_actions))
                                         }
-                                      ),
+                                      },
                                   )
                                 }
                               }
