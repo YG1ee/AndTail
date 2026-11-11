@@ -70,9 +70,6 @@ import com.tailscale.ipn.ui.navigation.LoginWithCustomControlRoute
 import com.tailscale.ipn.ui.navigation.MDMSettingsRoute
 import com.tailscale.ipn.ui.navigation.MainRoute
 import com.tailscale.ipn.ui.navigation.ManagedByRoute
-import com.tailscale.ipn.ui.navigation.MullvadCountryRoute
-import com.tailscale.ipn.ui.navigation.MullvadInfoRoute
-import com.tailscale.ipn.ui.navigation.MullvadRoute
 import com.tailscale.ipn.ui.navigation.NotificationsRoute
 import com.tailscale.ipn.ui.navigation.PeerDetailsRoute
 import com.tailscale.ipn.ui.navigation.PermissionsRoute
@@ -103,9 +100,6 @@ import com.tailscale.ipn.ui.view.MDMSettingsDebugView
 import com.tailscale.ipn.ui.view.MainView
 import com.tailscale.ipn.ui.view.MainViewNavigation
 import com.tailscale.ipn.ui.view.ManagedByView
-import com.tailscale.ipn.ui.view.MullvadExitNodePicker
-import com.tailscale.ipn.ui.view.MullvadExitNodePickerList
-import com.tailscale.ipn.ui.view.MullvadInfoView
 import com.tailscale.ipn.ui.view.NotificationsView
 import com.tailscale.ipn.ui.view.PeerDetailsView
 import com.tailscale.ipn.ui.view.PermissionsView
@@ -454,12 +448,6 @@ class MainActivity : ComponentActivity() {
                         navController.popBackStack<MainRoute>(inclusive = false)
                       },
                       onNavigateBackToExitNodes = backTo<ExitNodesRoute>(),
-                      onNavigateToMullvad = { navController.navigate(MullvadRoute) },
-                      onNavigateToMullvadInfo = { navController.navigate(MullvadInfoRoute) },
-                      onNavigateBackToMullvad = backTo<MullvadRoute>(),
-                      onNavigateToMullvadCountry = {
-                        navController.navigate(MullvadCountryRoute(it))
-                      },
                       onNavigateToRunAsExitNode = { navController.navigate(RunExitNodeRoute) },
                   )
               val userSwitcherNav =
@@ -493,15 +481,6 @@ class MainActivity : ComponentActivity() {
               }
               composable<ExitNodesRoute> { ExitNodePicker(exitNodePickerNav) }
               composable<HealthRoute> { HealthView(backTo<MainRoute>()) }
-              composable<MullvadRoute> { MullvadExitNodePickerList(exitNodePickerNav) }
-              composable<MullvadInfoRoute> { MullvadInfoView(exitNodePickerNav) }
-              composable<MullvadCountryRoute> { entry ->
-                val route = entry.toRoute<MullvadCountryRoute>()
-                MullvadExitNodePicker(
-                    countryCode = route.countryCode,
-                    exitNodePickerNav,
-                )
-              }
               composable<RunExitNodeRoute> { RunExitNodeView(exitNodePickerNav) }
               composable<PeerDetailsRoute> { entry ->
                 val route = entry.toRoute<PeerDetailsRoute>()

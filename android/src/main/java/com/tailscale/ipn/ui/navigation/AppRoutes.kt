@@ -15,12 +15,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object HealthRoute
 
-@Serializable data object MullvadRoute
-
-@Serializable data object MullvadInfoRoute
-
-@Serializable data class MullvadCountryRoute(val countryCode: String)
-
 @Serializable data object RunExitNodeRoute
 
 @Serializable data class PeerDetailsRoute(val nodeId: String)
