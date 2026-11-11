@@ -282,14 +282,14 @@ fun FusMenu(
             ),
     )
     if (!isMdmManaged) {
-      MenuItem(
+      DropdownMenuItem(
           onClick = {
             viewModel.showHeaderMenu.set(false)
             viewModel.onImportRequested()
           },
           text = stringResource(R.string.split_tunnel_import_list),
       )
-      MenuItem(
+      DropdownMenuItem(
           onClick = {
             viewModel.showHeaderMenu.set(false)
             viewModel.onExportRequested()

@@ -164,13 +164,10 @@ fun isTV(): Boolean {
 
 fun getGitHash(): String {
   return try {
-    val output = java.io.ByteArrayOutputStream()
-    project.exec {
+    providers.exec {
       commandLine("git", "rev-parse", "--short", "HEAD")
       workingDir = project.rootDir.parentFile
-      standardOutput = output
-    }
-    output.toString().trim()
+    }.standardOutput.asText.get().trim()
   } catch (_: Exception) {
     "nogit"
   }
