@@ -19,9 +19,6 @@ import com.tailscale.ipn.R
 import com.tailscale.ipn.mdm.MDMSettings
 import com.tailscale.ipn.ui.model.Favorites
 import com.tailscale.ipn.ui.model.Ipn.State
-import com.tailscale.ipn.ui.model.SettingPreset
-import com.tailscale.ipn.ui.model.SettingPresetStore
-import com.tailscale.ipn.ui.model.SplitTunnelExportPayload
 import com.tailscale.ipn.ui.model.Tailcfg
 import com.tailscale.ipn.ui.notifier.Notifier
 import com.tailscale.ipn.ui.util.PeerCategorizer
@@ -36,18 +33,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import kotlinx.coroutines.withContext
 
 class MainViewModelFactory(private val appViewModel: AppViewModel) : ViewModelProvider.Factory {
@@ -124,19 +116,6 @@ class MainViewModel(private val appViewModel: AppViewModel) : IpnViewModel() {
 
   // Icon displayed in the button to present the health view
   val healthIcon: StateFlow<Int?> = MutableStateFlow(null)
-
-  // ---- Preset state ----
-  val presets: StateFlow<List<SettingPreset>> = MutableStateFlow(emptyList())
-  val showPresetMenu: MutableStateFlow<Boolean> = MutableStateFlow(false)
-  val selectedPresetForApply: MutableStateFlow<SettingPreset?> = MutableStateFlow(null)
-  val showApplyConfirmDialog: MutableStateFlow<Boolean> = MutableStateFlow(false)
-  val showAddPresetDialog: MutableStateFlow<Boolean> = MutableStateFlow(false)
-  val showActionDialog: MutableStateFlow<Boolean> = MutableStateFlow(false)
-  val selectedPresetForAction: MutableStateFlow<SettingPreset?> = MutableStateFlow(null)
-  val showRenameDialog: MutableStateFlow<Boolean> = MutableStateFlow(false)
-  val showDeleteConfirmDialog: MutableStateFlow<Boolean> = MutableStateFlow(false)
-  val showOverwriteDialog: MutableStateFlow<Boolean> = MutableStateFlow(false)
-  val pendingImportPreset: MutableStateFlow<SettingPreset?> = MutableStateFlow(null)
 
   fun updateSearchTerm(term: String) {
     _searchTerm.value = term
@@ -259,15 +238,6 @@ class MainViewModel(private val appViewModel: AppViewModel) : IpnViewModel() {
     viewModelScope.launch {
       App.get().healthNotifier?.currentIcon?.collect { icon -> healthIcon.set(icon) }
     }
-    viewModelScope.launch {
-      Notifier.state.collect { state ->
-        if (state == Ipn.State.Running) {
-          refreshPresets()
-        } else {
-          presets.set(emptyList())
-        }
-      }
-    }
   }
 
   fun maybeRequestVpnPermission() {
@@ -327,135 +297,9 @@ class MainViewModel(private val appViewModel: AppViewModel) : IpnViewModel() {
   }
 
   fun setVpnPermissionLauncher(launcher: ActivityResultLauncher<Intent>) {
+    // No intent means we're already authorized
     vpnPermissionLauncher = launcher
   }
-
-  private fun getPresetStore(): SettingPresetStore = App.get().presetStore
-
-  private fun getCurrentTailnetDomain(): String? {
-    return loggedInUser.value?.NetworkProfile?.DomainName
-  }
-
-  fun refreshPresets() {
-    val domain = getCurrentTailnetDomain() ?: run {
-      presets.set(emptyList())
-      return
-    }
-    presets.set(getPresetStore().listForTailnet(domain))
-  }
-
-  fun addPreset(name: String) {
-    val domain = getCurrentTailnetDomain() ?: return
-    val app = App.get()
-    val mode = if (app.allowSelectedPackages()) "include" else "exclude"
-    val packages = app.selectedPackageNames() - app.builtInDisallowedPackageNames.toSet()
-    val exitNode = app.selectedExitNodeID()
-    val preset = SettingPreset(name = name, tailnetDomain = domain, mode = mode, packages = packages.toList(), exitNode = exitNode)
-    val result = getPresetStore().save(preset)
-    result.fold(
-      onSuccess = { refreshPresets() },
-      onFailure = { e -> android.util.Log.w("MainViewModel", "addPreset failed: ${e.message}") }
-    )
-  }
-
-  fun applyPreset(preset: SettingPreset) {
-    val app = App.get()
-    app.applyImportedPackages(preset.mode, preset.packages)
-    viewModelScope.launch {
-      val prefsOut = Ipn.MaskedPrefs()
-      prefsOut.ExitNodeID = preset.exitNode
-      com.tailscale.ipn.ui.localapi.Client(viewModelScope).editPrefs(prefsOut) { _ -> }
-      app.restartVPN()
-    }
-  }
-
-  fun renamePreset(oldName: String, newName: String): Result<Unit> {
-    val domain = getCurrentTailnetDomain() ?: return Result.failure(IllegalStateException("No tailnet"))
-    val result = getPresetStore().rename(oldName, newName, domain)
-    if (result.isSuccess) refreshPresets()
-    return result
-  }
-
-  fun deletePreset(name: String) {
-    val domain = getCurrentTailnetDomain() ?: return
-    getPresetStore().delete(name, domain)
-    refreshPresets()
-  }
-
-  fun triggerExport(presetName: String) {
-    _requestExportForPreset.tryEmit(presetName)
-  }
-
-  fun onExportFileSelected(presetName: String, uri: Uri) {
-    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-      val app = App.get()
-      try {
-        val mode = if (app.allowSelectedPackages()) "include" else "exclude"
-        val packages = app.selectedPackageNames() - app.builtInDisallowedPackageNames.toSet()
-        val exitNode = app.selectedExitNodeID()
-        val payload = SplitTunnelExportPayload(version = 1, name = presetName, mode = mode, packages = packages.toList(), exitNode = exitNode)
-        val json = Json.encodeToString(SplitTunnelExportPayload.serializer(), payload)
-        app.contentResolver.openOutputStream(uri)?.use { stream ->
-          stream.write(json.toByteArray(Charsets.UTF_8))
-        }
-      } catch (e: Exception) {
-        TSLog.e("PresetExport", "Export failed: ${e.message}")
-      }
-    }
-  }
-
-  fun triggerImport() {
-    _requestImport.tryEmit(Unit)
-  }
-
-  fun onImportFileSelected(uri: Uri) {
-    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-      val app = App.get()
-      val domain = getCurrentTailnetDomain() ?: return@launch
-      try {
-        val jsonString = app.contentResolver.openInputStream(uri)?.use {
-          it.readBytes().toString(Charsets.UTF_8)
-        } ?: return@launch
-        val payload = kotlinx.serialization.json.Json.decodeFromString<SplitTunnelExportPayload>(jsonString)
-        val preset = SettingPreset(
-          name = payload.name ?: "Imported",
-          tailnetDomain = domain,
-          mode = payload.mode,
-          packages = payload.packages,
-          exitNode = payload.exitNode,
-        )
-        if (getPresetStore().findByName(preset.name, domain) != null) {
-          pendingImportPreset.set(preset)
-          showOverwriteDialog.set(true)
-        } else {
-          getPresetStore().save(preset)
-          refreshPresets()
-        }
-      } catch (e: Exception) {
-        TSLog.e("PresetImport", "Import failed: ${e.message}")
-      }
-    }
-  }
-
-  fun confirmImportOverwrite() {
-    val preset = pendingImportPreset.value ?: return
-    val domain = getCurrentTailnetDomain() ?: return
-    getPresetStore().delete(preset.name, domain)
-    getPresetStore().save(preset)
-    pendingImportPreset.set(null)
-    showOverwriteDialog.set(false)
-    refreshPresets()
-  }
-
-  fun cancelImportOverwrite() {
-    pendingImportPreset.set(null)
-    showOverwriteDialog.set(false)
-  }
-
-  private val _requestExportForPreset = MutableSharedFlow<String>(extraBufferCapacity = 1)
-  val requestExportForPreset: SharedFlow<String> = _requestExportForPreset.asSharedFlow()
-  private val _requestImport = MutableSharedFlow<kotlin.Unit>(extraBufferCapacity = 1)
-  val requestImport: SharedFlow<kotlin.Unit> = _requestImport.asSharedFlow()
 }
 
 private fun userStringRes(currentState: State?, previousState: State?, vpnActive: Boolean): Int {

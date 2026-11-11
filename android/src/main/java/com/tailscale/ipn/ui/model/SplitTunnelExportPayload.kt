@@ -13,7 +13,6 @@ data class SplitTunnelExportPayload(
     val version: Int,
     val mode: String,
     val packages: List<String>,
-    @EncodeDefault(EncodeDefault.Mode.NEVER) val name: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val exitNode: String? = null,
 )
 

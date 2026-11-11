@@ -30,7 +30,6 @@ import com.tailscale.ipn.mdm.MDMSettingsChangedReceiver
 import com.tailscale.ipn.ui.localapi.Client
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.model.Netmap
-import com.tailscale.ipn.ui.model.SettingPresetStore
 import com.tailscale.ipn.ui.notifier.FavoritesManager
 import com.tailscale.ipn.ui.notifier.HealthNotifier
 import com.tailscale.ipn.ui.notifier.Notifier
@@ -597,8 +596,6 @@ open class UninitializedApp : Application() {
       }
     }
   }
-
-  val presetStore by lazy { SettingPresetStore(getUnencryptedPrefs()) }
 
   protected fun setUnprotectedInstance(instance: UninitializedApp) {
     appInstance = instance
