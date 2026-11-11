@@ -33,8 +33,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tailscale.ipn.R
 import com.tailscale.ipn.ui.Links
+import com.tailscale.ipn.ui.components.Header
 import com.tailscale.ipn.ui.theme.defaultTextColor
 import com.tailscale.ipn.ui.theme.link
+import com.tailscale.ipn.ui.util.AndroidTVUtil
 import com.tailscale.ipn.ui.util.ClipboardValueView
 import com.tailscale.ipn.ui.util.Lists
 import com.tailscale.ipn.ui.util.LoadingIndicator
@@ -44,15 +46,23 @@ import com.tailscale.ipn.ui.viewModel.TailnetLockSetupViewModelFactory
 
 @Composable
 fun TailnetLockSetupView(
-    backToSettings: BackNavigation,
-    model: TailnetLockSetupViewModel = viewModel(factory = TailnetLockSetupViewModelFactory())
+    backToSettings: () -> Unit,
+    model: TailnetLockSetupViewModel = viewModel(factory = TailnetLockSetupViewModelFactory()),
 ) {
   val statusItems by model.statusItems.collectAsState()
   val nodeKey by model.nodeKey.collectAsState()
   val tailnetLockKey by model.tailnetLockKey.collectAsState()
   val tailnetLockTlPubKey = tailnetLockKey.replace("nlpub", "tlpub")
 
-  Scaffold(topBar = { Header(R.string.tailnet_lock, onBack = backToSettings) }) { innerPadding ->
+  Scaffold(
+      topBar = {
+        Header(
+            R.string.tailnet_lock,
+            onBack = backToSettings,
+            isTv = AndroidTVUtil.isAndroidTV(),
+        )
+      }
+  ) { innerPadding ->
     LoadingIndicator.Wrap {
       LazyColumn(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
         item { ExplainerView() }
@@ -63,14 +73,17 @@ fun TailnetLockSetupView(
               modifier =
                   Modifier.focusable(interactionSource = interactionSource).clickable(
                       interactionSource = interactionSource,
-                      indication = LocalIndication.current) {},
+                      indication = LocalIndication.current,
+                  ) {},
               leadingContent = {
                 Icon(
                     painter = painterResource(id = statusItem.icon),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
               },
-              headlineContent = { Text(stringResource(statusItem.title)) })
+              headlineContent = { Text(stringResource(statusItem.title)) },
+          )
         }
 
         item {
@@ -79,14 +92,16 @@ fun TailnetLockSetupView(
           ClipboardValueView(
               value = nodeKey,
               title = stringResource(R.string.node_key),
-              subtitle = stringResource(R.string.node_key_explainer))
+              subtitle = stringResource(R.string.node_key_explainer),
+          )
 
           // Tailnet lock key section
           Lists.SectionDivider()
           ClipboardValueView(
               value = tailnetLockTlPubKey,
               title = stringResource(R.string.tailnet_lock_key),
-              subtitle = stringResource(R.string.tailnet_lock_key_explainer))
+              subtitle = stringResource(R.string.tailnet_lock_key_explainer),
+          )
         }
       }
     }
@@ -113,9 +128,11 @@ fun explainerText(): AnnotatedString {
         style =
             SpanStyle(
                 color = MaterialTheme.colorScheme.link,
-                textDecoration = TextDecoration.Underline)) {
-          append(stringResource(id = R.string.learn_more))
-        }
+                textDecoration = TextDecoration.Underline,
+            )
+    ) {
+      append(stringResource(id = R.string.learn_more))
+    }
     pop()
   }
 }

@@ -4,7 +4,6 @@
 package com.tailscale.ipn.ui.view
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,18 +37,23 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tailscale.ipn.R
+import com.tailscale.ipn.ui.components.DropdownMenuItem
+import com.tailscale.ipn.ui.components.Header
+import com.tailscale.ipn.ui.components.ListItemText
+import com.tailscale.ipn.ui.util.AndroidTVUtil
 import com.tailscale.ipn.ui.util.Lists
 import com.tailscale.ipn.ui.util.itemsWithDividers
 import com.tailscale.ipn.ui.util.set
 import com.tailscale.ipn.ui.viewModel.UserSwitcherViewModel
 
 data class UserSwitcherNav(
-    val backToSettings: BackNavigation,
+    val backToSettings: () -> Unit,
     val onNavigateHome: () -> Unit,
     val onNavigateCustomControl: () -> Unit,
-    val onNavigateToAuthKey: () -> Unit
+    val onNavigateToAuthKey: () -> Unit,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,97 +73,102 @@ fun UserSwitcherView(nav: UserSwitcherNav, viewModel: UserSwitcherViewModel = vi
         Header(
             R.string.accounts,
             onBack = nav.backToSettings,
+            isTv = AndroidTVUtil.isAndroidTV(),
             actions = {
               Row {
                 FusMenu(
                     viewModel = viewModel,
                     onAuthKeyClick = nav.onNavigateToAuthKey,
-                    onCustomClick = nav.onNavigateCustomControl)
+                    onCustomClick = nav.onNavigateCustomControl,
+                )
                 IconButton(onClick = { viewModel.showHeaderMenu.set(!showHeaderMenu) }) {
                   Icon(Icons.Default.MoreVert, "menu")
                 }
               }
-            })
-      }) { innerPadding ->
-        Column(
-            modifier = Modifier.padding(innerPadding).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-              val showErrorDialog by viewModel.errorDialog.collectAsState()
+            },
+        )
+      }
+  ) { innerPadding ->
+    Column(
+        modifier = Modifier.padding(innerPadding).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      val showErrorDialog by viewModel.errorDialog.collectAsState()
 
-              // Show the error overlay if need be
-              showErrorDialog?.let {
-                ErrorDialog(type = it, action = { viewModel.errorDialog.set(null) })
-              }
+      // Show the error overlay if need be
+      showErrorDialog?.let { ErrorDialog(type = it, action = { viewModel.errorDialog.set(null) }) }
 
-              // When switch is invoked, this stores the ID of the user we're trying to switch to
-              // so we can decorate it with a spinner.  The actual logged in user will not change
-              // until
-              // we get our first netmap update back with the new userId for SelfNode.
-              // (jonathan) TODO: This user switch is not immediate.  We may need to represent the
-              // "switching users" state globally (if ipnState is insufficient)
-              val nextUserId = remember { mutableStateOf<String?>(null) }
+      // When switch is invoked, this stores the ID of the user we're trying to switch to
+      // so we can decorate it with a spinner.  The actual logged in user will not change
+      // until
+      // we get our first netmap update back with the new userId for SelfNode.
+      // (jonathan) TODO: This user switch is not immediate.  We may need to represent the
+      // "switching users" state globally (if ipnState is insufficient)
+      val nextUserId = remember { mutableStateOf<String?>(null) }
 
-              LazyColumn {
-                itemsWithDividers(users ?: emptyList()) { user ->
-                  if (user.ID == currentUser?.ID) {
-                    UserView(profile = user, actionState = UserActionState.CURRENT)
-                  } else {
-                    val state =
-                        if (user.ID == nextUserId.value) UserActionState.SWITCHING
-                        else UserActionState.NONE
-                    UserView(
-                        profile = user,
-                        actionState = state,
-                        onClick = {
-                          nextUserId.value = user.ID
-                          viewModel.switchProfile(user) {
-                            if (it.isFailure) {
-                              viewModel.errorDialog.set(ErrorDialogType.LOGOUT_FAILED)
-                              nextUserId.value = null
-                            } else {
-                              nav.onNavigateHome()
-                            }
-                          }
-                        })
-                  }
-                }
-
-                item {
-                  Lists.SectionDivider()
-                  Setting.Text(R.string.add_account) {
-                    viewModel.addProfile {
-                      if (it.isFailure) {
-                        viewModel.errorDialog.set(ErrorDialogType.ADD_PROFILE_FAILED)
-                      }
+      LazyColumn {
+        itemsWithDividers(users ?: emptyList()) { user ->
+          if (user.ID == currentUser?.ID) {
+            UserView(
+                profile = user,
+                isTv = AndroidTVUtil.isAndroidTV(),
+                actionState = UserActionState.CURRENT,
+            )
+          } else {
+            val state =
+                if (user.ID == nextUserId.value) UserActionState.SWITCHING else UserActionState.NONE
+            UserView(
+                profile = user,
+                isTv = AndroidTVUtil.isAndroidTV(),
+                actionState = state,
+                onClick = {
+                  nextUserId.value = user.ID
+                  viewModel.switchProfile(user) {
+                    if (it.isFailure) {
+                      viewModel.errorDialog.set(ErrorDialogType.LOGOUT_FAILED)
+                      nextUserId.value = null
+                    } else {
+                      nav.onNavigateHome()
                     }
                   }
+                },
+            )
+          }
+        }
 
-                  Lists.ItemDivider()
-                  Setting.Text(R.string.reauthenticate) { viewModel.login() }
-
-                  if (currentUser != null) {
-                    Lists.ItemDivider()
-                    Setting.Text(
-                        R.string.log_out,
-                        destructive = true,
-                        onClick = {
-                          viewModel.logout {
-                            it.onSuccess { nav.onNavigateHome() }
-                                .onFailure {
-                                  viewModel.errorDialog.set(ErrorDialogType.LOGOUT_FAILED)
-                                }
-                          }
-                        })
-                  }
-
-                  Lists.SectionDivider()
-                  Setting.Text(R.string.delete_tailnet, destructive = true) {
-                    showDeleteDialog = true
-                  }
-                }
+        item {
+          Lists.SectionDivider()
+          ListItemText(R.string.add_account) {
+            viewModel.addProfile {
+              if (it.isFailure) {
+                viewModel.errorDialog.set(ErrorDialogType.ADD_PROFILE_FAILED)
               }
             }
+          }
+
+          Lists.ItemDivider()
+          ListItemText(R.string.reauthenticate) { viewModel.login() }
+
+          if (currentUser != null) {
+            Lists.ItemDivider()
+            ListItemText(
+                R.string.log_out,
+                destructive = true,
+                onClick = {
+                  viewModel.logout {
+                    it.onSuccess { nav.onNavigateHome() }
+                        .onFailure { viewModel.errorDialog.set(ErrorDialogType.LOGOUT_FAILED) }
+                  }
+                },
+            )
+          }
+
+          Lists.SectionDivider()
+          ListItemText(R.string.delete_tailnet, destructive = true) { showDeleteDialog = true }
+        }
       }
+    }
+  }
 
   if (showDeleteDialog) {
     AlertDialog(
@@ -177,18 +185,20 @@ fun UserSwitcherView(nav: UserSwitcherNav, viewModel: UserSwitcherViewModel = vi
           TextButton(
               onClick = {
                 val intent =
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://tailscale.com/contact/support"))
+                    Intent(Intent.ACTION_VIEW, "https://tailscale.com/contact/support".toUri())
                 context.startActivity(intent)
                 showDeleteDialog = false
-              }) {
-                Text(text = stringResource(R.string.contact_support))
               }
+          ) {
+            Text(text = stringResource(R.string.contact_support))
+          }
         },
         dismissButton = {
           TextButton(onClick = { showDeleteDialog = false }) {
             Text(text = stringResource(R.string.cancel))
           }
-        })
+        },
+    )
   }
 }
 
@@ -196,27 +206,30 @@ fun UserSwitcherView(nav: UserSwitcherNav, viewModel: UserSwitcherViewModel = vi
 fun FusMenu(
     onCustomClick: () -> Unit,
     onAuthKeyClick: () -> Unit,
-    viewModel: UserSwitcherViewModel
+    viewModel: UserSwitcherViewModel,
 ) {
   val expanded by viewModel.showHeaderMenu.collectAsState()
 
   DropdownMenu(
       expanded = expanded,
       onDismissRequest = { viewModel.showHeaderMenu.set(false) },
-      modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
-        MenuItem(
-            onClick = {
-              onCustomClick()
-              viewModel.showHeaderMenu.set(false)
-            },
-            text = stringResource(id = R.string.custom_control_menu))
-        MenuItem(
-            onClick = {
-              onAuthKeyClick()
-              viewModel.showHeaderMenu.set(false)
-            },
-            text = stringResource(id = R.string.auth_key_menu))
-      }
+      modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer),
+  ) {
+    DropdownMenuItem(
+        onClick = {
+          onCustomClick()
+          viewModel.showHeaderMenu.set(false)
+        },
+        text = stringResource(id = R.string.custom_control_menu),
+    )
+    DropdownMenuItem(
+        onClick = {
+          onAuthKeyClick()
+          viewModel.showHeaderMenu.set(false)
+        },
+        text = stringResource(id = R.string.auth_key_menu),
+    )
+  }
 }
 
 @Composable
@@ -240,15 +253,8 @@ fun OwnerDeleteDialogText() {
 
   Text(
       text = annotatedText,
-      style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface))
-}
-
-@Composable
-fun MenuItem(text: String, onClick: () -> Unit) {
-  DropdownMenuItem(
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 0.dp),
-      onClick = onClick,
-      text = { Text(text = text) })
+      style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+  )
 }
 
 @Composable
@@ -260,6 +266,7 @@ fun UserSwitcherViewPreview() {
           backToSettings = {},
           onNavigateHome = {},
           onNavigateCustomControl = {},
-          onNavigateToAuthKey = {})
+          onNavigateToAuthKey = {},
+      )
   UserSwitcherView(nav, vm)
 }

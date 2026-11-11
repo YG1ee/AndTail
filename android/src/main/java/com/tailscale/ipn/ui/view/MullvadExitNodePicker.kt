@@ -5,7 +5,6 @@ package com.tailscale.ipn.ui.view
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tailscale.ipn.R
+import com.tailscale.ipn.ui.components.Header
+import com.tailscale.ipn.ui.model.ExitNode
+import com.tailscale.ipn.ui.util.AndroidTVUtil
 import com.tailscale.ipn.ui.util.Lists
 import com.tailscale.ipn.ui.util.LoadingIndicator
 import com.tailscale.ipn.ui.util.flag
@@ -23,12 +25,11 @@ import com.tailscale.ipn.ui.viewModel.ExitNodePickerNav
 import com.tailscale.ipn.ui.viewModel.ExitNodePickerViewModel
 import com.tailscale.ipn.ui.viewModel.ExitNodePickerViewModelFactory
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MullvadExitNodePicker(
     countryCode: String,
     nav: ExitNodePickerNav,
-    model: ExitNodePickerViewModel = viewModel(factory = ExitNodePickerViewModelFactory(nav))
+    model: ExitNodePickerViewModel = viewModel(factory = ExitNodePickerViewModelFactory(nav)),
 ) {
   val mullvadExitNodes by model.mullvadExitNodesByCountryCode.collectAsState()
   val bestAvailableByCountry by model.mullvadBestAvailableByCountry.collectAsState()
@@ -41,27 +42,31 @@ fun MullvadExitNodePicker(
           topBar = {
             Header(
                 title = { Text("${countryCode.flag()} ${any.country}") },
-                onBack = nav.onNavigateBackToMullvad)
-          }) { innerPadding ->
-            LazyColumn(modifier = Modifier.padding(innerPadding)) {
-              if (nodes.size > 1) {
-                val bestAvailableNode = bestAvailableByCountry[countryCode]!!
-                item {
-                  ExitNodeItem(
-                      model,
-                      ExitNodePickerViewModel.ExitNode(
-                          id = bestAvailableNode.id,
-                          label = stringResource(R.string.best_available),
-                          online = bestAvailableNode.online,
-                          selected = false,
-                      ))
-                  Lists.SectionDivider()
-                }
-              }
-
-              itemsWithDividers(nodes) { node -> ExitNodeItem(model, node) }
+                onBack = nav.onNavigateBackToMullvad,
+                isTv = AndroidTVUtil.isAndroidTV(),
+            )
+          }
+      ) { innerPadding ->
+        LazyColumn(modifier = Modifier.padding(innerPadding)) {
+          if (nodes.size > 1) {
+            val bestAvailableNode = bestAvailableByCountry[countryCode]!!
+            item {
+              ExitNodeItem(
+                  model,
+                  ExitNode(
+                      id = bestAvailableNode.id,
+                      label = stringResource(R.string.best_available),
+                      online = bestAvailableNode.online,
+                      selected = false,
+                  ),
+              )
+              Lists.SectionDivider()
             }
           }
+
+          itemsWithDividers(nodes) { node -> ExitNodeItem(model, node) }
+        }
+      }
     }
   }
 }

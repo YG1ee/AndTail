@@ -21,6 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tailscale.ipn.R
+import com.tailscale.ipn.ui.components.CheckedIndicator
+import com.tailscale.ipn.ui.components.SimpleActivityIndicator
 import com.tailscale.ipn.ui.model.IpnLocal
 import com.tailscale.ipn.ui.theme.minTextSize
 import com.tailscale.ipn.ui.theme.short
@@ -35,12 +37,13 @@ enum class UserActionState {
   CURRENT,
   SWITCHING,
   NAV,
-  NONE
+  NONE,
 }
 
 @Composable
 fun UserView(
     profile: IpnLocal.LoginProfile?,
+    isTv: Boolean,
     onClick: (() -> Unit)? = null,
     colors: ListItemColors = ListItemDefaults.colors(),
     actionState: UserActionState = UserActionState.NONE,
@@ -52,13 +55,14 @@ fun UserView(
       ListItem(
           modifier = modifier,
           colors = colors,
-          leadingContent = { Avatar(profile = profile, size = 36) },
+          leadingContent = { Avatar(profile = profile, isTv = isTv, size = 36) },
           headlineContent = {
             AutoResizingText(
                 text = profile.UserProfile.LoginName,
                 style = MaterialTheme.typography.titleMedium.short,
                 minFontSize = MaterialTheme.typography.minTextSize,
-                overflow = TextOverflow.Ellipsis)
+                overflow = TextOverflow.Ellipsis,
+            )
           },
           supportingContent = {
             Column {
@@ -66,14 +70,16 @@ fun UserView(
                   text = profile.NetworkProfile?.tailnetNameForDisplay() ?: "",
                   style = MaterialTheme.typography.bodyMedium.short,
                   minFontSize = MaterialTheme.typography.minTextSize,
-                  overflow = TextOverflow.Ellipsis)
+                  overflow = TextOverflow.Ellipsis,
+              )
 
               profile.customControlServerHostname()?.let {
                 AutoResizingText(
                     text = it,
                     style = MaterialTheme.typography.bodyMedium.short,
                     minFontSize = MaterialTheme.typography.minTextSize,
-                    overflow = TextOverflow.Ellipsis)
+                    overflow = TextOverflow.Ellipsis,
+                )
               }
             }
           },
@@ -83,10 +89,14 @@ fun UserView(
               UserActionState.SWITCHING -> SimpleActivityIndicator(size = 26)
               UserActionState.NAV ->
                   Icon(
-                      Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.offset(x = 6.dp))
+                      Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                      null,
+                      Modifier.offset(x = 6.dp),
+                  )
               UserActionState.NONE -> Unit
             }
-          })
+          },
+      )
     }
         ?: run {
           ListItem(
@@ -95,8 +105,10 @@ fun UserView(
               headlineContent = {
                 Text(
                     text = stringResource(id = R.string.accounts),
-                    style = MaterialTheme.typography.titleMedium)
-              })
+                    style = MaterialTheme.typography.titleMedium,
+                )
+              },
+          )
         }
   }
 }
