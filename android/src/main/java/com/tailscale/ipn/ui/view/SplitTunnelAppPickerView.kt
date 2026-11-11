@@ -9,13 +9,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -25,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,7 +36,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -72,6 +79,14 @@ fun SplitTunnelAppPickerView(
   val showHeaderMenu by model.showHeaderMenu.collectAsState()
   val showSwitchDialog by model.showSwitchDialog.collectAsState()
   val context = LocalContext.current
+  var searchQuery by rememberSaveable { mutableStateOf("") }
+  val filteredApps = remember(installedApps, searchQuery) {
+    val query = searchQuery.trim()
+    installedApps.filter {
+      it.name.contains(query, ignoreCase = true) ||
+          it.packageName.contains(query, ignoreCase = true)
+    }
+  }
 
   LaunchedEffect(model.importResult) {
     model.importResult.collect { result ->
@@ -177,6 +192,27 @@ fun SplitTunnelAppPickerView(
               }
           )
         }
+        item("search") {
+          OutlinedTextField(
+              value = searchQuery,
+              onValueChange = { searchQuery = it },
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+              label = { Text(stringResource(R.string.search)) },
+              singleLine = true,
+              trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                  IconButton(onClick = { searchQuery = "" }) {
+                    Icon(
+                        Icons.Default.Clear,
+                        contentDescription = stringResource(R.string.clear_search),
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                            .padding(2.dp),
+                    )
+                  }
+                }
+              },
+          )
+        }
         item("resolversHeader") {
           Lists.SectionDivider(
               stringResource(
@@ -199,7 +235,7 @@ fun SplitTunnelAppPickerView(
             }
           }
         } else {
-          items(installedApps, key = { it.packageName }) { app ->
+          items(filteredApps, key = { it.packageName }) { app ->
             val isSelected = selectedPackageNames.contains(app.packageName)
             val isEnabled = !builtInDisallowedPackageNames.contains(app.packageName)
             val onToggle = {
