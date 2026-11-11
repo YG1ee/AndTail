@@ -56,30 +56,6 @@
     <string name="bug_report">Bug report</string>
     <string name="use_ts_dns">Use Tailscale DNS</string>
     <string name="internal_debug_options">Internal debug options</string>
-    <string name="preset_actions">Preset actions</string>
-    <string name="preset_add">+ Add Current</string>
-    <string name="preset_add_title">Save Current as Preset</string>
-    <string name="preset_apply_confirm">Apply</string>
-    <string name="preset_apply_message">Apply \"%1$s\"?\nCurrent split tunnel settings and exit node will be replaced.</string>
-    <string name="preset_apply_title">Apply Preset</string>
-    <string name="preset_applied_toast">Applied: %1$s</string>
-    <string name="preset_button">Preset</string>
-    <string name="preset_delete">Delete</string>
-    <string name="preset_delete_confirm">Delete preset \"%1$s\"?</string>
-    <string name="preset_delete_title">Delete Preset</string>
-    <string name="preset_duplicate_error">A preset named \"%1$s\" already exists for this tailnet.</string>
-    <string name="preset_empty_list">No presets saved yet</string>
-    <string name="preset_export">Export</string>
-    <string name="preset_export_error">Export failed</string>
-    <string name="preset_import">Import</string>
-    <string name="preset_import_error_invalid">Import failed: invalid file format</string>
-    <string name="preset_import_success">Import successful</string>
-    <string name="preset_name_hint">Preset name</string>
-    <string name="preset_overwrite_confirm">Overwrite</string>
-    <string name="preset_overwrite_message">Preset \"%1$s\" already exists. Overwrite?</string>
-    <string name="preset_overwrite_title">Overwrite Preset?</string>
-    <string name="preset_rename">Rename</string>
-    <string name="preset_rename_title">Rename Preset</string>
 
     <!-- Strings for the main screen -->
     <string name="exit_node">EXIT NODE</string>

@@ -143,9 +143,6 @@ class MainActivity : ComponentActivity() {
   private lateinit var exportListLauncher: ActivityResultLauncher<String>
   private lateinit var importListLauncher: ActivityResultLauncher<Array<String>>
   private var splitTunnelLaunchersBound = false
-  private lateinit var exportPresetLauncher: ActivityResultLauncher<String>
-  private lateinit var importPresetLauncher: ActivityResultLauncher<Array<String>>
-  private var currentExportPresetName: String = ""
   private var deepLinkNavigator: DeepLinkNavigator? = null
   private var pendingDeepLink: Uri? = null
 
@@ -311,34 +308,6 @@ class MainActivity : ComponentActivity() {
             splitTunnelViewModel().onImportFileSelected(uri)
           }
         }
-
-    exportPresetLauncher =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
-            uri: Uri? ->
-          if (uri != null) {
-            viewModel.onExportFileSelected(currentExportPresetName, uri)
-          }
-        }
-
-    importPresetLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-          if (uri != null) {
-            viewModel.onImportFileSelected(uri)
-          }
-        }
-
-    lifecycleScope.launch {
-      viewModel.requestExportForPreset.collect { presetName ->
-        currentExportPresetName = presetName
-        exportPresetLauncher.launch("preset-${presetName.replace(" ", "_")}.json")
-      }
-    }
-
-    lifecycleScope.launch {
-      viewModel.requestImport.collect {
-        importPresetLauncher.launch(arrayOf("application/json"))
-      }
-    }
 
     setContent {
       var showDialog by remember { mutableStateOf(false) }
@@ -732,10 +701,6 @@ class MainActivity : ComponentActivity() {
         .edit()
         .putBoolean("seen", seen)
         .apply()
-  }
-
-  private fun sanitizePresetName(name: String): String {
-    return name.replace(Regex("[^a-zA-Z0-9_\\-]"), "_")
   }
 }
 
