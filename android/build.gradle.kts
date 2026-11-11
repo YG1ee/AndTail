@@ -16,17 +16,15 @@ repositories {
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
 
 android {
-  val androidApiLevel = providers.gradleProperty("androidApiLevel").get().toInt()
-
   ndkVersion = "23.1.7779620"
-  compileSdk = androidApiLevel
+  compileSdk = providers.gradleProperty("androidCompileSdk").get().toInt()
 
   defaultConfig {
     minSdk = 26
-    targetSdk = androidApiLevel
+    targetSdk = providers.gradleProperty("androidApiLevel").get().toInt()
 
     versionCode = computeVersionCode()
-    versionName = getVersionProperty("VERSION_LONG")
+    versionName = getVersionProperty("VERSION_LONG") + "-a" + getGitHash()
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     buildConfigField(
@@ -93,6 +91,7 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   implementation(libs.androidx.compose.ui.toolingPreview)
   implementation(libs.androidx.lifecycle.viewmodel.ktx)
+  implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.activity.compose)
   implementation(libs.accompanist.permissions)
   implementation(libs.accompanist.systemuicontroller)
@@ -161,4 +160,18 @@ fun computeVersionCode(): Int {
 
 fun isTV(): Boolean {
   return project.findProperty("PLATFORM")?.toString() == "tv"
+}
+
+fun getGitHash(): String {
+  return try {
+    val output = java.io.ByteArrayOutputStream()
+    project.exec {
+      commandLine("git", "rev-parse", "--short", "HEAD")
+      workingDir = project.rootDir.parentFile
+      standardOutput = output
+    }
+    output.toString().trim()
+  } catch (_: Exception) {
+    "nogit"
+  }
 }
