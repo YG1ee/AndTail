@@ -23,8 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tailscale.ipn.R
 import com.tailscale.ipn.mdm.MDMSettings
+import com.tailscale.ipn.ui.components.Header
+import com.tailscale.ipn.ui.components.ListItemSwitch
 import com.tailscale.ipn.ui.model.DnsType
 import com.tailscale.ipn.ui.notifier.Notifier
+import com.tailscale.ipn.ui.util.AndroidTVUtil
 import com.tailscale.ipn.ui.util.ClipboardValueView
 import com.tailscale.ipn.ui.util.Lists
 import com.tailscale.ipn.ui.util.LoadingIndicator
@@ -39,8 +42,8 @@ data class ViewableRoute(val name: String, val resolvers: List<DnsType.Resolver>
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DNSSettingsView(
-    backToSettings: BackNavigation,
-    model: DNSSettingsViewModel = viewModel(factory = DNSSettingsViewModelFactory())
+    backToSettings: () -> Unit,
+    model: DNSSettingsViewModel = viewModel(factory = DNSSettingsViewModelFactory()),
 ) {
   val state: DNSEnablementState by model.enablementState.collectAsState()
   val resolvers = model.dnsConfig.collectAsState().value?.Resolvers ?: emptyList()
@@ -52,7 +55,15 @@ fun DNSSettingsView(
   val useCorpDNS = Notifier.prefs.collectAsState().value?.CorpDNS == true
   val dnsSettingsMDMDisposition by MDMSettings.useTailscaleDNSSettings.flow.collectAsState()
 
-  Scaffold(topBar = { Header(R.string.dns_settings, onBack = backToSettings) }) { innerPadding ->
+  Scaffold(
+      topBar = {
+        Header(
+            R.string.dns_settings,
+            onBack = backToSettings,
+            isTv = AndroidTVUtil.isAndroidTV(),
+        )
+      }
+  ) { innerPadding ->
     LoadingIndicator.Wrap {
       LazyColumn(Modifier.padding(innerPadding)) {
         item("state") {
@@ -62,22 +73,25 @@ fun DNSSettingsView(
                     painter = painterResource(state.symbolDrawable),
                     contentDescription = null,
                     tint = state.tint(),
-                    modifier = Modifier.size(36.dp))
+                    modifier = Modifier.size(36.dp),
+                )
               },
               headlineContent = {
                 Text(stringResource(state.title), style = MaterialTheme.typography.titleMedium)
               },
-              supportingContent = { Text(stringResource(state.caption)) })
+              supportingContent = { Text(stringResource(state.caption)) },
+          )
 
           if (!dnsSettingsMDMDisposition.value.hiddenFromUser) {
             Lists.ItemDivider()
-            Setting.Switch(
+            ListItemSwitch(
                 R.string.use_ts_dns,
                 isOn = useCorpDNS,
                 onToggle = {
                   LoadingIndicator.start()
                   model.toggleCorpDNS { LoadingIndicator.stop() }
-                })
+                },
+            )
           }
         }
 

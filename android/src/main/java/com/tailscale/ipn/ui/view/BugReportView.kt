@@ -27,33 +27,43 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tailscale.ipn.R
 import com.tailscale.ipn.ui.Links
+import com.tailscale.ipn.ui.components.Header
 import com.tailscale.ipn.ui.theme.defaultTextColor
 import com.tailscale.ipn.ui.theme.link
+import com.tailscale.ipn.ui.util.AndroidTVUtil
 import com.tailscale.ipn.ui.util.ClipboardValueView
 import com.tailscale.ipn.ui.util.Lists
 import com.tailscale.ipn.ui.util.set
 import com.tailscale.ipn.ui.viewModel.BugReportViewModel
 
 @Composable
-fun BugReportView(backToSettings: BackNavigation, model: BugReportViewModel = viewModel()) {
+fun BugReportView(backToSettings: () -> Unit, model: BugReportViewModel = viewModel()) {
   val bugReportID by model.bugReportID.collectAsState()
 
-  Scaffold(topBar = { Header(R.string.bug_report_title, onBack = backToSettings) }) { innerPadding
-    ->
+  Scaffold(
+      topBar = {
+        Header(
+            R.string.bug_report_title,
+            onBack = backToSettings,
+            isTv = AndroidTVUtil.isAndroidTV(),
+        )
+      }
+  ) { innerPadding ->
     Column(
         modifier =
             Modifier.padding(innerPadding)
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState())) {
-          Lists.MultilineDescription {
-            Text(text = contactText(), style = MaterialTheme.typography.bodyMedium)
-          }
+                .verticalScroll(rememberScrollState())
+    ) {
+      Lists.MultilineDescription {
+        Text(text = contactText(), style = MaterialTheme.typography.bodyMedium)
+      }
 
-          ClipboardValueView(bugReportID, title = stringResource(R.string.bug_report_id))
+      ClipboardValueView(bugReportID, title = stringResource(R.string.bug_report_id))
 
-          Lists.InfoItem(stringResource(id = R.string.bug_report_id_desc))
-        }
+      Lists.InfoItem(stringResource(id = R.string.bug_report_id_desc))
+    }
   }
 }
 
@@ -69,9 +79,11 @@ fun contactText(): AnnotatedString {
         style =
             SpanStyle(
                 color = MaterialTheme.colorScheme.link,
-                textDecoration = TextDecoration.Underline)) {
-          append(stringResource(id = R.string.bug_report_instructions_linktext))
-        }
+                textDecoration = TextDecoration.Underline,
+            )
+    ) {
+      append(stringResource(id = R.string.bug_report_instructions_linktext))
+    }
     pop()
 
     withStyle(SpanStyle(color = MaterialTheme.colorScheme.defaultTextColor)) {

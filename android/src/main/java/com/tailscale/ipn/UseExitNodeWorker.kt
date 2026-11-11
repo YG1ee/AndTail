@@ -8,17 +8,48 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.Data
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.tailscale.ipn.UninitializedApp.Companion.STATUS_CHANNEL_ID
 import com.tailscale.ipn.ui.localapi.Client
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.notifier.Notifier
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val EDIT_PREFS_TIMEOUT_MILLIS = 35_000L
+
+internal suspend fun <T> awaitSingleCallback(
+    register: ((kotlin.Result<T>) -> Unit) -> Unit
+): kotlin.Result<T> = suspendCancellableCoroutine { continuation ->
+  val completed = AtomicBoolean(false)
+  continuation.invokeOnCancellation { completed.set(true) }
+  register { result ->
+    if (completed.compareAndSet(false, true)) {
+      continuation.resume(result)
+    }
+  }
+}
+
+internal fun buildExitNodePrefs(exitNodeId: String?, allowLanAccess: Boolean): Ipn.MaskedPrefs =
+    Ipn.MaskedPrefs().apply {
+      ExitNodeID = exitNodeId
+      ExitNodeAllowLANAccess = allowLanAccess
+    }
+
+internal fun exitNodePrefsMatch(
+    prefs: Ipn.Prefs,
+    exitNodeId: String?,
+    allowLanAccess: Boolean,
+): Boolean = prefs.activeExitNodeID == exitNodeId && prefs.ExitNodeAllowLANAccess == allowLanAccess
 
 class UseExitNodeWorker(appContext: Context, workerParams: WorkerParameters) :
     CoroutineWorker(appContext, workerParams) {
+  override suspend fun getForegroundInfo(): ForegroundInfo = workerForegroundInfo()
+
   override suspend fun doWork(): Result {
     val app = UninitializedApp.get()
     suspend fun runAndGetResult(): String? {
@@ -56,24 +87,21 @@ class UseExitNodeWorker(appContext: Context, workerParams: WorkerParameters) :
           }
 
       val allowLanAccess = inputData.getBoolean(ALLOW_LAN_ACCESS, false)
-      val prefsOut = Ipn.MaskedPrefs()
-      prefsOut.ExitNodeID = exitNodeId
-      prefsOut.ExitNodeAllowLANAccess = allowLanAccess
-
-      val scope = CoroutineScope(Dispatchers.Default + Job())
-      var result: String? = null
-      Client(scope).editPrefs(prefsOut) {
-        result =
-            if (it.isFailure) {
-              it.exceptionOrNull()?.message
-            } else {
-              null
+      val prefsOut = buildExitNodePrefs(exitNodeId, allowLanAccess)
+      val editResult =
+          withTimeoutOrNull(EDIT_PREFS_TIMEOUT_MILLIS) {
+            coroutineScope {
+              awaitSingleCallback<Ipn.Prefs> { done -> Client(this).editPrefs(prefsOut, done) }
             }
+          } ?: return app.getString(R.string.use_exit_node_intent_timed_out)
+
+      val appliedPrefs = editResult.getOrElse {
+        return it.message ?: app.getString(R.string.use_exit_node_intent_unknown_error)
       }
-
-      scope.coroutineContext[Job]?.join()
-
-      return result
+      if (!exitNodePrefsMatch(appliedPrefs, exitNodeId, allowLanAccess)) {
+        return app.getString(R.string.use_exit_node_intent_not_applied)
+      }
+      return null
     }
 
     val result = runAndGetResult()
@@ -85,7 +113,11 @@ class UseExitNodeWorker(appContext: Context, workerParams: WorkerParameters) :
           }
       val pendingIntent: PendingIntent =
           PendingIntent.getActivity(
-              app, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+              app,
+              1,
+              intent,
+              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+          )
 
       val notification =
           NotificationCompat.Builder(app, STATUS_CHANNEL_ID)
