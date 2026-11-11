@@ -53,7 +53,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import com.tailscale.ipn.ui.model.SettingPreset
 import androidx.compose.runtime.Composable
@@ -214,76 +213,79 @@ fun MainView(
                       )
                     }
                   }
-                },
-                trailingContent = {
-                  Box(modifier = Modifier.padding(8.dp), contentAlignment = Alignment.CenterEnd) {
-                    when {
-                      user == null -> SettingsButton { navigation.onNavigateToSettings() }
-                      state == Ipn.State.Running -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                          // Preset dropdown
-                          Box {
-                            TextButton(onClick = { viewModel.showPresetMenu.set(!showPresetMenu) }) {
-                              Text(stringResource(R.string.preset_button))
-                            }
-                            DropdownMenu(
-                                expanded = showPresetMenu,
-                                onDismissRequest = { viewModel.showPresetMenu.set(false) },
-                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer),
-                            ) {
+                }
+              }
+            },
+            trailingContent = {
+              Box(modifier = Modifier.padding(8.dp), contentAlignment = Alignment.CenterEnd) {
+                when {
+                  user == null -> SettingsButton { navigation.onNavigateToSettings() }
+                  state == Ipn.State.Running -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      // Preset dropdown
+                      Box {
+                        TextButton(onClick = { viewModel.showPresetMenu.set(!showPresetMenu) }) {
+                          Text(stringResource(R.string.preset_button))
+                        }
+                        DropdownMenu(
+                            expanded = showPresetMenu,
+                            onDismissRequest = { viewModel.showPresetMenu.set(false) },
+                            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer),
+                        ) {
+                          DropdownMenuItem(
+                              onClick = {
+                                viewModel.showPresetMenu.set(false)
+                                viewModel.showAddPresetDialog.set(true)
+                              },
+                              text = { Text(stringResource(R.string.preset_add)) },
+                          )
+                          HorizontalDivider()
+                          val presetList by viewModel.presets.collectAsState()
+                          if (presetList.isEmpty()) {
+                            DropdownMenuItem(
+                                onClick = {},
+                                text = { Text(stringResource(R.string.preset_empty_list)) },
+                                enabled = false,
+                            )
+                          } else {
+                            presetList.forEach { preset ->
                               DropdownMenuItem(
                                   onClick = {
                                     viewModel.showPresetMenu.set(false)
-                                    viewModel.showAddPresetDialog.set(true)
+                                    viewModel.selectedPresetForApply.set(preset)
+                                    viewModel.showApplyConfirmDialog.set(true)
                                   },
-                                  text = { Text(stringResource(R.string.preset_add)) },
+                                  text = { Text(preset.name) },
+                                  trailingIcon = {
+                                    IconButton(onClick = {
+                                      viewModel.showPresetMenu.set(false)
+                                      viewModel.selectedPresetForAction.set(preset)
+                                      viewModel.showActionDialog.set(true)
+                                    }) {
+                                      Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.preset_actions))
+                                    }
+                                  },
                               )
-                              HorizontalDivider()
-                              val presetList by viewModel.presets.collectAsState()
-                              if (presetList.isEmpty()) {
-                                DropdownMenuItem(
-                                    onClick = {},
-                                    text = { Text(stringResource(R.string.preset_empty_list)) },
-                                    enabled = false,
-                                )
-                              } else {
-                                presetList.forEach { preset ->
-                                  DropdownMenuItem(
-                                      onClick = {
-                                        viewModel.showPresetMenu.set(false)
-                                        viewModel.selectedPresetForApply.set(preset)
-                                        viewModel.showApplyConfirmDialog.set(true)
-                                      },
-                                      text = { Text(preset.name) },
-                                      trailingIcon = {
-                                        IconButton(onClick = {
-                                          viewModel.showPresetMenu.set(false)
-                                          viewModel.selectedPresetForAction.set(preset)
-                                          viewModel.showActionDialog.set(true)
-                                        }) {
-                                          Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.preset_actions))
-                                        }
-                                      },
-                                  )
-                                }
-                              }
                             }
                           }
-                          Avatar(
-                              profile = user,
-                              size = 36,
-                              { navigation.onNavigateToSettings() },
-                              isFocusable = true)
                         }
                       }
-                      else -> {
-                        Avatar(
-                            profile = user,
-                            size = 36,
-                            { navigation.onNavigateToSettings() },
-                            isFocusable = true)
-                      }
-                    }                  }
+                      Avatar(
+                          profile = user,
+                          size = 36,
+                          isTv = isAndroidTV(),
+                          { navigation.onNavigateToSettings() },
+                          isFocusable = true)
+                    }
+                  }
+                  else -> {
+                    Avatar(
+                        profile = user,
+                        size = 36,
+                        isTv = isAndroidTV(),
+                        { navigation.onNavigateToSettings() },
+                        isFocusable = true)
+                  }
                 }
               }
             },
