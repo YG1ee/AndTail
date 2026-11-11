@@ -24,7 +24,7 @@ android {
     targetSdk = providers.gradleProperty("androidApiLevel").get().toInt()
 
     versionCode = computeVersionCode()
-    versionName = getVersionProperty("VERSION_LONG")
+    versionName = getVersionProperty("VERSION_LONG") + "-a" + getGitHash()
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     buildConfigField(
@@ -160,4 +160,15 @@ fun computeVersionCode(): Int {
 
 fun isTV(): Boolean {
   return project.findProperty("PLATFORM")?.toString() == "tv"
+}
+
+fun getGitHash(): String {
+  return try {
+    providers.exec {
+      commandLine("git", "rev-parse", "--short", "HEAD")
+      workingDir = project.rootDir.parentFile
+    }.standardOutput.asText.get().trim()
+  } catch (_: Exception) {
+    "nogit"
+  }
 }
