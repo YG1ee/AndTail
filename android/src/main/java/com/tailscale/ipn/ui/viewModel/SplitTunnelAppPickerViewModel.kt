@@ -222,8 +222,10 @@ class SplitTunnelAppPickerViewModel : ViewModel() {
     )
   }
 
-  fun performSelectionSwitch() {
-    App.get().switchUserSelectedPackages()
+  fun performSelectionSwitch(selectAll: Boolean) {
+    saveJob?.cancel()
+    val packages = if (selectAll) installedApps.value.map { it.packageName } else emptyList()
+    App.get().switchUserSelectedPackages(packages)
     initSelectedPackageNames()
   }
 

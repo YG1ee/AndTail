@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -131,9 +132,9 @@ fun SplitTunnelAppPickerView(
   if (showSwitchDialog) {
     SwitchAlertDialog(
         allowSelected = allowSelected,
-        onConfirm = {
+        onConfirm = { selectAll ->
           model.showSwitchDialog.set(false)
-          model.performSelectionSwitch()
+          model.performSelectionSwitch(selectAll)
         },
         onDismiss = { model.showSwitchDialog.set(false) },
     )
@@ -337,7 +338,8 @@ fun FusMenu(
 }
 
 @Composable
-fun SwitchAlertDialog(allowSelected: Boolean, onConfirm: (() -> Unit), onDismiss: (() -> Unit)) {
+fun SwitchAlertDialog(allowSelected: Boolean, onConfirm: (Boolean) -> Unit, onDismiss: (() -> Unit)) {
+  var selectAll by rememberSaveable { mutableStateOf(false) }
   val switchString =
       stringResource(
           if (allowSelected) R.string.switch_to_select_to_exclude
@@ -353,14 +355,22 @@ fun SwitchAlertDialog(allowSelected: Boolean, onConfirm: (() -> Unit), onDismiss
   AlertDialog(
       title = { Text(text = "$switchString?") },
       text = {
-        Text(
-            text =
-                stringResource(R.string.your_current_selection_will_be_cleared) +
-                    "\n$switchDescription"
-        )
+        Column {
+          Text(text = switchDescription)
+          Row(
+              modifier = Modifier.fillMaxWidth().toggleable(
+                  value = selectAll,
+                  onValueChange = { selectAll = it },
+              ),
+              verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Checkbox(checked = selectAll, onCheckedChange = null)
+            Text(text = stringResource(R.string.select_all_apps_after_switching))
+          }
+        }
       },
       onDismissRequest = onDismiss,
-      confirmButton = { TextButton(onClick = onConfirm) { Text(text = switchString) } },
+      confirmButton = { TextButton(onClick = { onConfirm(selectAll) }) { Text(text = switchString) } },
       dismissButton = {
         TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.cancel)) }
       },
