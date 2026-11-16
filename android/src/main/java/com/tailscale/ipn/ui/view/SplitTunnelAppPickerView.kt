@@ -358,7 +358,7 @@ fun SwitchAlertDialog(allowSelected: Boolean, onConfirm: (Boolean) -> Unit, onDi
         Column {
           Text(text = switchDescription)
           Row(
-              modifier = Modifier.fillMaxWidth().toggleable(
+              modifier = Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(
                   value = selectAll,
                   onValueChange = { selectAll = it },
               ),
