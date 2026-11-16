@@ -346,7 +346,13 @@ $(ANDROID_HOME)/cmdline-tools/latest/bin/sdkmanager:
 	mkdir -p $(ANDROID_HOME)/cmdline-tools
 	(cd $(ANDROID_HOME)/tmp && \
 		curl --silent -O -L $(ANDROID_TOOLS_URL) && \
-		echo $(ANDROID_TOOLS_SUM) | shasum -c - && \
+		if command -v sha256sum >/dev/null 2>&1; then \
+			echo $(ANDROID_TOOLS_SUM) | sha256sum -c -; \
+		elif command -v shasum >/dev/null 2>&1; then \
+			echo $(ANDROID_TOOLS_SUM) | shasum -a 256 -c -; \
+		else \
+			echo 'Error: sha256sum or shasum is required' >&2; exit 1; \
+		fi && \
 		unzip $(shell basename $(ANDROID_TOOLS_URL)))
 	mv $(ANDROID_HOME)/tmp/cmdline-tools $(ANDROID_HOME)/cmdline-tools/latest
 	rm -rf $(ANDROID_HOME)/tmp
