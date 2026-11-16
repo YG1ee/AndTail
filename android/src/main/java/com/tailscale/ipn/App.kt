@@ -807,12 +807,12 @@ open class UninitializedApp : Application() {
     this.restartVPN()
   }
 
-  fun switchUserSelectedPackages() {
+  fun switchUserSelectedPackages(packageNames: List<String> = emptyList()) {
     getUnencryptedPrefs()
         .edit()
         .putBoolean(ALLOW_SELECTED_APPS_KEY, !allowSelectedPackages())
+        .putStringSet(SELECTED_APPS_KEY, packageNames.toSet())
         .apply()
-    getUnencryptedPrefs().edit().putStringSet(SELECTED_APPS_KEY, setOf()).apply()
 
     this.restartVPN()
   }
