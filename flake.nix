@@ -17,7 +17,9 @@
 
           commonPackages = with pkgs; [
             bash
+            bundletool
             cacert
+            coreutils
             curl
             git
             gnumake

@@ -25,9 +25,13 @@ android/local.properties
 # Output files from the Makefile:
 *.apk
 *.aab
+*.apks
 
 # Signing key
 tailscale.jks
+
+# Discord webhook URL
+/discord.txt
 
 # android sdk dir
 /android-sdk/
