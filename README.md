@@ -96,6 +96,15 @@ The flake provides host tools such as Java, `make`, `curl`, and `git`, and
 points the build at a repo-local Android SDK in `./android-sdk`. The SDK
 directory is ignored by Git and is reused across builds.
 
+`nix develop` starts Bash by default, regardless of your login shell. To use
+your preferred shell instead, start it explicitly, for example:
+
+```sh
+nix develop --command "$SHELL"
+```
+
+Your shell's startup files may modify environment variables such as `PATH`.
+
 On first use, install the Android SDK components:
 
 ```sh
