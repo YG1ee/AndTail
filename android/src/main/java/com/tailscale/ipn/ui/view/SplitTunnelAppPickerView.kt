@@ -365,7 +365,10 @@ fun SwitchAlertDialog(allowSelected: Boolean, onConfirm: (Boolean) -> Unit, onDi
               verticalAlignment = Alignment.CenterVertically,
           ) {
             Checkbox(checked = selectAll, onCheckedChange = null)
-            Text(text = stringResource(R.string.select_all_apps_after_switching))
+            Text(
+                text = stringResource(R.string.select_all_apps_after_switching),
+                modifier = Modifier.padding(start = 8.dp),
+            )
           }
         }
       },
