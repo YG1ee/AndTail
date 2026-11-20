@@ -22,6 +22,7 @@ import android.os.Process
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,7 +58,17 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.tailscale.ipn.mdm.MDMSettings
 import com.tailscale.ipn.mdm.ShowHide
+import com.tailscale.ipn.ui.dataSource.DNSSettingsDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.ExitNodePickerDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.HealthDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.LoginActionsDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.LoginQRDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.PeerDetailsDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.RunExitNodeDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.SettingsDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.SubnetRoutingDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.TailnetLockSetupDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.UserSwitcherDataSourceImpl
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.navigation.AboutRoute
 import com.tailscale.ipn.ui.navigation.BugReportRoute
@@ -93,7 +104,7 @@ import com.tailscale.ipn.ui.util.universalFit
 import com.tailscale.ipn.ui.view.AboutView
 import com.tailscale.ipn.ui.view.BugReportView
 import com.tailscale.ipn.ui.view.DNSSettingsView
-import com.tailscale.ipn.ui.view.ExitNodePicker
+import com.tailscale.ipn.ui.view.ExitNodePickerView
 import com.tailscale.ipn.ui.view.HealthView
 import com.tailscale.ipn.ui.view.IntroView
 import com.tailscale.ipn.ui.view.LoginQRView
@@ -103,8 +114,8 @@ import com.tailscale.ipn.ui.view.MDMSettingsDebugView
 import com.tailscale.ipn.ui.view.MainView
 import com.tailscale.ipn.ui.view.MainViewNavigation
 import com.tailscale.ipn.ui.view.ManagedByView
-import com.tailscale.ipn.ui.view.MullvadExitNodePicker
-import com.tailscale.ipn.ui.view.MullvadExitNodePickerList
+import com.tailscale.ipn.ui.view.MullvadExitNodePickerListView
+import com.tailscale.ipn.ui.view.MullvadExitNodePickerView
 import com.tailscale.ipn.ui.view.MullvadInfoView
 import com.tailscale.ipn.ui.view.NotificationsView
 import com.tailscale.ipn.ui.view.PeerDetailsView
@@ -118,15 +129,16 @@ import com.tailscale.ipn.ui.view.SubnetRoutingView
 import com.tailscale.ipn.ui.view.TaildropDirView
 import com.tailscale.ipn.ui.view.TaildropDirectoryPickerPrompt
 import com.tailscale.ipn.ui.view.TailnetLockSetupView
-import com.tailscale.ipn.ui.view.UserSwitcherNav
 import com.tailscale.ipn.ui.view.UserSwitcherView
 import com.tailscale.ipn.ui.viewModel.AppViewModel
+import com.tailscale.ipn.ui.viewModel.CustomLoginNav
 import com.tailscale.ipn.ui.viewModel.ExitNodePickerNav
 import com.tailscale.ipn.ui.viewModel.MainViewModel
 import com.tailscale.ipn.ui.viewModel.MainViewModelFactory
 import com.tailscale.ipn.ui.viewModel.PermissionsViewModel
 import com.tailscale.ipn.ui.viewModel.SettingsNav
 import com.tailscale.ipn.ui.viewModel.SplitTunnelAppPickerViewModel
+import com.tailscale.ipn.ui.viewModel.UserSwitcherNav
 import com.tailscale.ipn.util.ShareFileHelper
 import com.tailscale.ipn.util.TSLog
 import kotlinx.coroutines.Dispatchers
@@ -217,6 +229,7 @@ class MainActivity : ComponentActivity() {
       requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
     installSplashScreen()
+    enableEdgeToEdge()
     vpnPermissionLauncher =
         registerForActivityResult(VpnPermissionContract()) { granted ->
           if (granted) {
@@ -311,6 +324,7 @@ class MainActivity : ComponentActivity() {
 
     setContent {
       var showDialog by remember { mutableStateOf(false) }
+      val loginQRDataSource = remember { LoginQRDataSourceImpl() }
 
       LaunchedEffect(Unit) { appViewModel.triggerDirectoryPicker.collect { showDialog = true } }
 
@@ -440,6 +454,11 @@ class MainActivity : ComponentActivity() {
                       },
                       onNavigateToAuthKey = { navController.navigate(LoginWithAuthKeyRoute) },
                   )
+              val customLoginNav =
+                  CustomLoginNav(
+                      onNavigateHome = backTo<MainRoute>(),
+                      backToSettings = backTo<UserSwitcherRoute>(),
+                  )
 
               composable<MainRoute>(enterTransition = { fadeIn(animationSpec = tween(150)) }) {
                 MainView(
@@ -458,20 +477,52 @@ class MainActivity : ComponentActivity() {
                 )
               }
               composable<SettingsRoute> {
-                SettingsView(settingsNav = settingsNav, appViewModel = appViewModel)
+                val dataSource = remember { SettingsDataSourceImpl() }
+                SettingsView(
+                    settingsNav = settingsNav,
+                    dataSource = dataSource,
+                    mainViewModel = viewModel,
+                    appViewModel = appViewModel,
+                )
               }
-              composable<ExitNodesRoute> { ExitNodePicker(exitNodePickerNav) }
-              composable<HealthRoute> { HealthView(backTo<MainRoute>()) }
-              composable<MullvadRoute> { MullvadExitNodePickerList(exitNodePickerNav) }
+              composable<ExitNodesRoute> {
+                val dataSource = remember { ExitNodePickerDataSourceImpl() }
+                ExitNodePickerView(
+                    exitNodePickerNav = exitNodePickerNav,
+                    dataSource = dataSource,
+                )
+              }
+              composable<HealthRoute> {
+                val dataSource = remember { HealthDataSourceImpl() }
+                HealthView(
+                    backToSettings = backTo<MainRoute>(),
+                    dataSource = dataSource,
+                )
+              }
+              composable<MullvadRoute> {
+                val dataSource = remember { ExitNodePickerDataSourceImpl() }
+                MullvadExitNodePickerListView(
+                    exitNodePickerNav = exitNodePickerNav,
+                    dataSource = dataSource,
+                )
+              }
               composable<MullvadInfoRoute> { MullvadInfoView(exitNodePickerNav) }
               composable<MullvadCountryRoute> { entry ->
                 val route = entry.toRoute<MullvadCountryRoute>()
-                MullvadExitNodePicker(
+                val dataSource = remember { ExitNodePickerDataSourceImpl() }
+                MullvadExitNodePickerView(
                     countryCode = route.countryCode,
-                    exitNodePickerNav,
+                    exitNodePickerNav = exitNodePickerNav,
+                    dataSource = dataSource,
                 )
               }
-              composable<RunExitNodeRoute> { RunExitNodeView(exitNodePickerNav) }
+              composable<RunExitNodeRoute> {
+                val dataSource = remember { RunExitNodeDataSourceImpl() }
+                RunExitNodeView(
+                    exitNodePickerNav = exitNodePickerNav,
+                    dataSource = dataSource,
+                )
+              }
               composable<PeerDetailsRoute> { entry ->
                 val route = entry.toRoute<PeerDetailsRoute>()
                 val dataSource = remember { PeerDetailsDataSourceImpl() }
@@ -482,16 +533,42 @@ class MainActivity : ComponentActivity() {
                 )
               }
               composable<BugReportRoute> { BugReportView(backTo<SettingsRoute>()) }
-              composable<DNSSettingsRoute> { DNSSettingsView(backTo<SettingsRoute>()) }
+              composable<DNSSettingsRoute> {
+                val dataSource = remember { DNSSettingsDataSourceImpl() }
+                DNSSettingsView(
+                    backToSettings = backTo<SettingsRoute>(),
+                    dataSource = dataSource,
+                )
+              }
               composable<SplitTunnelingRoute> {
                 SplitTunnelAppPickerView(backTo<SettingsRoute>(), model = splitTunnelViewModel())
               }
-              composable<TailnetLockRoute> { TailnetLockSetupView(backTo<SettingsRoute>()) }
-              composable<SubnetRoutingRoute> { SubnetRoutingView(backTo<SettingsRoute>()) }
+              composable<SubnetRoutingRoute> {
+                val dataSource = remember { SubnetRoutingDataSourceImpl() }
+                SubnetRoutingView(
+                    backToSettings = backTo<SettingsRoute>(),
+                    dataSource = dataSource,
+                )
+              }
+              composable<TailnetLockRoute> {
+                val dataSource = remember { TailnetLockSetupDataSourceImpl() }
+                TailnetLockSetupView(
+                    backToSettings = backTo<SettingsRoute>(),
+                    dataSource = dataSource,
+                )
+              }
               composable<AboutRoute> { AboutView(backTo<SettingsRoute>()) }
               composable<MDMSettingsRoute> { MDMSettingsDebugView(backTo<SettingsRoute>()) }
               composable<ManagedByRoute> { ManagedByView(backTo<SettingsRoute>()) }
-              composable<UserSwitcherRoute> { UserSwitcherView(userSwitcherNav) }
+              composable<UserSwitcherRoute> {
+                val dataSource = remember { UserSwitcherDataSourceImpl() }
+                val loginActions = remember { LoginActionsDataSourceImpl() }
+                UserSwitcherView(
+                    userSwitcherNav = userSwitcherNav,
+                    dataSource = dataSource,
+                    loginActions = loginActions,
+                )
+              }
               composable<PermissionsRoute> {
                 PermissionsView(
                     backTo<SettingsRoute>(),
@@ -513,15 +590,17 @@ class MainActivity : ComponentActivity() {
                 IntroView(backTo<MainRoute>())
               }
               composable<LoginWithAuthKeyRoute> {
+                val dataSource = remember { LoginActionsDataSourceImpl() }
                 LoginWithAuthKeyView(
-                    onNavigateHome = backTo<MainRoute>(),
-                    backTo<UserSwitcherRoute>(),
+                    customLoginNav = customLoginNav,
+                    dataSource = dataSource,
                 )
               }
               composable<LoginWithCustomControlRoute> {
+                val dataSource = remember { LoginActionsDataSourceImpl() }
                 LoginWithCustomControlURLView(
-                    onNavigateHome = backTo<MainRoute>(),
-                    backTo<UserSwitcherRoute>(),
+                    customLoginNav = customLoginNav,
+                    dataSource = dataSource,
                 )
               }
             }
@@ -534,7 +613,10 @@ class MainActivity : ComponentActivity() {
         // Login actions are app wide.  If we are told about a browse-to-url, we should render it
         // over whatever screen we happen to be on.
         loginQRCode.collectAsState().value?.let {
-          LoginQRView(onDismiss = { loginQRCode.set(null) })
+          LoginQRView(
+              onDismiss = { loginQRCode.set(null) },
+              dataSource = loginQRDataSource,
+          )
         }
       }
     }
