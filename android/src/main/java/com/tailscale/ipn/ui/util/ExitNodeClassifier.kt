@@ -8,5 +8,5 @@ import com.tailscale.ipn.ui.viewModel.ExitNodeSkipReason
 
 fun classifyExitNode(stableId: String, peers: List<Tailcfg.Node>): ExitNodeSkipReason? {
   val peer = peers.firstOrNull { it.StableID == stableId } ?: return ExitNodeSkipReason.NOT_FOUND
-  return if (peer.isExitNode) null else ExitNodeSkipReason.UNAVAILABLE
+  return if (peer.isExitNode && peer.Online == true) null else ExitNodeSkipReason.UNAVAILABLE
 }

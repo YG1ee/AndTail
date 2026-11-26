@@ -198,9 +198,21 @@ class SplitTunnelImportExportTest {
 
   @Test
   fun classifyExitNodeApplicable() {
-    val stub = Tailcfg.Node(StableID = "node-2", AllowedIPs = listOf("0.0.0.0/0", "::/0"))
+    val stub = Tailcfg.Node(StableID = "node-2", AllowedIPs = listOf("0.0.0.0/0", "::/0"), Online = true)
     assertEquals(true, stub.isExitNode)
     val result = classifyExitNode("node-2", listOf(stub))
     assertNull("Exit node should be applicable (null skip reason)", result)
+  }
+
+  @Test
+  fun classifyExitNodeOffline() {
+    val stub = Tailcfg.Node(StableID = "node-2", AllowedIPs = listOf("0.0.0.0/0", "::/0"), Online = false)
+    assertEquals(ExitNodeSkipReason.UNAVAILABLE, classifyExitNode("node-2", listOf(stub)))
+  }
+
+  @Test
+  fun classifyExitNodeUnknownOnlineStatus() {
+    val stub = Tailcfg.Node(StableID = "node-2", AllowedIPs = listOf("0.0.0.0/0", "::/0"))
+    assertEquals(ExitNodeSkipReason.UNAVAILABLE, classifyExitNode("node-2", listOf(stub)))
   }
 }
