@@ -48,7 +48,7 @@ var (
 )
 
 const (
-	androidPackage    = "com.tailscale.ipn"
+	androidPackage    = "com.yg1ee.andtail"
 	probePackage      = "com.tailscale.ipn.integrationprobe"
 	probeReceiver     = probePackage + "/.NetprobeReceiver"
 	loginAction       = "com.tailscale.ipn.integration.LOGIN"
