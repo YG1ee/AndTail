@@ -24,6 +24,8 @@ android/local.properties
 
 # Output files from the Makefile:
 *.apk
+*.apk.sha256
+*.apk.info.txt
 *.aab
 *.apks
 
@@ -70,3 +72,4 @@ tailscale.version
 # local tmp folder
 .tmp/
 /.env.andtail
+/dist/

@@ -80,7 +80,8 @@ fi
 
 build_stage="AAB/APKS generation"
 version="$(make -s artifact-version)"
-archive="$PWD/andtail-$version.apks"
+mkdir -p "$PWD/dist"
+archive="$PWD/dist/andtail-$version.apks"
 if [[ "$reuse" == true && -f "$archive" ]]; then
   echo "Reusing APKS: $archive"
 else
@@ -105,20 +106,21 @@ fi
 build_tools_dir="$ANDROID_HOME/build-tools/$build_tools_version"
 zipalign="$build_tools_dir/zipalign"
 apksigner="$build_tools_dir/apksigner"
-if [[ ! -x "$zipalign" || ! -x "$apksigner" ]]; then
+aapt2="$build_tools_dir/aapt2"
+if [[ ! -x "$zipalign" || ! -x "$apksigner" || ! -x "$aapt2" ]]; then
   echo "Installing required Android Build Tools $build_tools_version at $ANDROID_HOME..."
   make androidsdk
 fi
-if [[ ! -x "$zipalign" || ! -x "$apksigner" ]]; then
-  echo "Error: zipalign and apksigner are required in $build_tools_dir" >&2
+if [[ ! -x "$zipalign" || ! -x "$apksigner" || ! -x "$aapt2" ]]; then
+  echo "Error: zipalign, apksigner, and aapt2 are required in $build_tools_dir" >&2
   exit 1
 fi
 echo "Using Android Build Tools: $build_tools_dir"
-output="$PWD/andtail-$version.apk"
+output="$PWD/dist/andtail-$version.apk"
 
 umask 077
 build_stage="APK split extraction"
-temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/tailscale-apk.XXXXXXXX")"
+temp_dir="$(mktemp -d "$PWD/dist/.apk-build.XXXXXXXX")"
 mkdir "$temp_dir/splits"
 for split in base-master.apk base-arm64_v8a.apk base-xxhdpi.apk; do
   unzip -p "$archive" "splits/$split" > "$temp_dir/splits/$split"
@@ -137,8 +139,40 @@ build_stage="Signing"
   --out "$temp_dir/signed.apk" \
   "$temp_dir/aligned.apk"
 build_stage="Verification"
-"$apksigner" verify --verbose "$temp_dir/signed.apk"
+"$apksigner" verify --verbose --print-certs "$temp_dir/signed.apk" > "$temp_dir/signature.txt"
+cat "$temp_dir/signature.txt"
+build_stage="Release metadata"
+"$aapt2" dump badging "$temp_dir/signed.apk" > "$temp_dir/badging.txt"
+output_name="${output##*/}"
+mv "$temp_dir/signed.apk" "$temp_dir/$output_name"
+(
+  cd "$temp_dir"
+  sha256sum "$output_name" > "$output_name.sha256"
+)
+checkout_commit="$(git rev-parse HEAD)"
+checkout_state="clean"
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  checkout_state="dirty"
+fi
+{
+  printf 'Artifact: %s\n' "$output_name"
+  printf '\nAPK metadata (read from the signed APK):\n'
+  grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" "$temp_dir/badging.txt"
+  printf '\nSignature verification and public certificate information:\n'
+  cat "$temp_dir/signature.txt"
+  printf '\nBuild Tools version: %s\n' "$build_tools_version"
+  printf 'Checkout commit at invocation: %s\n' "$checkout_commit"
+  printf 'Tracked working tree state: %s\n' "$checkout_state"
+  printf 'Reuse requested: %s\n' "$reuse"
+  printf 'Checkout information is not proof of artifact provenance; reused inputs may differ.\n'
+} > "$temp_dir/$output_name.info.txt"
 build_stage="APK output"
-mv "$temp_dir/signed.apk" "$output"
+mv "$temp_dir/$output_name" "$output"
+mv "$temp_dir/$output_name.sha256" "$output.sha256"
+mv "$temp_dir/$output_name.info.txt" "$output.info.txt"
 echo "APK: $output"
+echo "Checksum: $output.sha256"
+cat "$output.sha256"
+echo "Info: $output.info.txt"
+cat "$output.info.txt"
 build_stage="Completed"

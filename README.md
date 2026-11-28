@@ -245,12 +245,24 @@ repository root:
 
 Both scripts automatically enter the project's Nix environment, which provides
 Java and APKEditor. Missing Android SDK tools are installed into the configured
-SDK location. Outputs are `andtail-<version>.aab`, `andtail-<version>.apks`, and,
+SDK location. All release outputs are written to the Git-ignored `dist/`
+directory: `andtail-<version>.aab`, `andtail-<version>.apks`, and,
 for `make-apk.sh`, `andtail-<version>.apk`. The merged APK includes ARM64 and
 xxhdpi resources only, without locale-specific splits.
 
+Both scripts also print and write checksum and info files alongside their
+final output: `.apk.sha256` / `.apk.info.txt` for APK, and
+`.apks.sha256` / `.apks.info.txt` for APKS. Run
+`sha256sum -c andtail-<version>.apk.sha256` (or the corresponding APKS command)
+from `dist/` to check a download. The info files record package/version and
+SDK metadata, public signing certificate information, and the current checkout
+commit and tracked working tree state. APK info includes ABI metadata; APKS
+info lists the included APK splits and verifies the base APK's signature.
+Checkout information does not establish artifact provenance,
+especially when reusing earlier inputs.
+
 By default, intermediate artifacts are rebuilt and outputs are overwritten.
-Pass `--reuse` to reuse a current-version AAB with `make-apks.sh`, or APKS
+Pass `--reuse` to reuse a current-version AAB in `dist/` with `make-apks.sh`, or APKS
 (falling back to AAB) with `make-apk.sh`. The requested final output is always
 regenerated; reused artifacts may not reflect source changes.
 

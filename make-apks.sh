@@ -26,6 +26,9 @@ notify_discord() {
   local title color payload
   local elapsed=$SECONDS
   local duration="${elapsed}s"
+  if [[ -n "${temp_dir:-}" ]]; then
+    rm -rf "$temp_dir"
+  fi
   if (( elapsed >= 60 )); then
     duration="$((elapsed / 60))m $((elapsed % 60))s"
   fi
@@ -75,17 +78,68 @@ if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
   make androidsdk
 fi
 version="$(make -s artifact-version)"
-bundle="andtail-$version.aab"
+mkdir -p "$PWD/dist"
+bundle="$PWD/dist/andtail-$version.aab"
+output="$PWD/dist/andtail-$version.apks"
 if [[ "$reuse" == true && -f "$bundle" ]]; then
   echo "Reusing AAB: $bundle"
 else
-  make release GOMOBILE_TARGET=android/arm64 GOMOBILE_ANDROID_API=31
-  cp "tailscale-release-$version.aab" "$bundle"
+  RELEASE_COPY_PATH="$bundle" make release RELEASE_AAB="$bundle" \
+    GOMOBILE_TARGET=android/arm64 GOMOBILE_ANDROID_API=31
 fi
+umask 077
+temp_dir="$(mktemp -d "$PWD/dist/.apks-build.XXXXXXXX")"
 printf "%s" "$JKS_PASSWORD" | bundletool build-apks \
   --bundle="$bundle" \
-  --output="andtail-$version.apks" \
+  --output="$temp_dir/output.apks" \
   --ks="$JKS_PATH" \
   --ks-key-alias=tailscale \
   --ks-pass=file:/dev/stdin \
   --overwrite
+
+# Read package metadata and the actual APK signing certificate from the archive.
+build_tools_version="$(sed -n 's/^androidBuildToolsVersion=//p' android/gradle.properties | tr -d '\r')"
+if [[ -z "$build_tools_version" ]]; then
+  echo "Error: androidBuildToolsVersion is missing from android/gradle.properties" >&2
+  exit 1
+fi
+build_tools_dir="$ANDROID_HOME/build-tools/$build_tools_version"
+if [[ ! -x "$build_tools_dir/aapt2" || ! -x "$build_tools_dir/apksigner" ]]; then
+  make androidsdk
+fi
+unzip -p "$temp_dir/output.apks" splits/base-master.apk > "$temp_dir/base-master.apk"
+"$build_tools_dir/aapt2" dump badging "$temp_dir/base-master.apk" > "$temp_dir/badging.txt"
+"$build_tools_dir/apksigner" verify --verbose --print-certs "$temp_dir/base-master.apk" > "$temp_dir/signature.txt"
+output_name="${output##*/}"
+mv "$temp_dir/output.apks" "$temp_dir/$output_name"
+(
+  cd "$temp_dir"
+  sha256sum "$output_name" > "$output_name.sha256"
+)
+checkout_commit="$(git rev-parse HEAD)"
+checkout_state="clean"
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  checkout_state="dirty"
+fi
+{
+  printf 'Artifact: %s\n' "$output_name"
+  printf '\nBase APK metadata:\n'
+  grep -E "^(package:|sdkVersion:|targetSdkVersion:)" "$temp_dir/badging.txt"
+  printf '\nIncluded APK splits:\n'
+  unzip -Z1 "$temp_dir/$output_name" | grep '\.apk$'
+  printf '\nBase APK signature verification and public certificate information:\n'
+  cat "$temp_dir/signature.txt"
+  printf '\nBuild Tools version: %s\n' "$build_tools_version"
+  printf 'Checkout commit at invocation: %s\n' "$checkout_commit"
+  printf 'Tracked working tree state: %s\n' "$checkout_state"
+  printf 'Reuse requested: %s\n' "$reuse"
+  printf 'Checkout information is not proof of artifact provenance; reused inputs may differ.\n'
+} > "$temp_dir/$output_name.info.txt"
+mv "$temp_dir/$output_name" "$output"
+mv "$temp_dir/$output_name.sha256" "$output.sha256"
+mv "$temp_dir/$output_name.info.txt" "$output.info.txt"
+echo "APKS: $output"
+echo "Checksum: $output.sha256"
+cat "$output.sha256"
+echo "Info: $output.info.txt"
+cat "$output.info.txt"
