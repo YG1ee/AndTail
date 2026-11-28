@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SECONDS=0
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+reuse=false
+for arg in "$@"; do
+  case "$arg" in
+    --reuse) reuse=true ;;
+    --help|-h)
+      echo "Usage: $0 [--reuse]"
+      echo "Rebuild APKS; --reuse allows reuse of the current-version AAB."
+      exit 0 ;;
+    *) echo "Unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
+
+# Reuse the environment when invoked by make-apk.sh.
+if [[ "${ANDTAIL_NIX_BUILD_ENV:-}" != 1 ]]; then
+  exec nix develop . --command bash ./make-apks.sh "$@"
+fi
+
+notify_discord() {
+  local status=$?
+  local title color payload
+  local elapsed=$SECONDS
+  local duration="${elapsed}초"
+  if (( elapsed >= 60 )); then
+    duration="$((elapsed / 60))분 $((elapsed % 60))초"
+  fi
+  if [[ -f discord.txt ]]; then
+    if (( status == 0 )); then
+      title='APKS 빌드 성공'
+      color=3066993
+    else
+      title='APKS 빌드 실패'
+      color=15158332
+    fi
+    printf -v payload '{"username":"Build Bot","embeds":[{"title":"%s","color":%d,"fields":[{"name":"소요 시간","value":"%s","inline":true},{"name":"종료 코드","value":"%d","inline":true}]}]}' \
+      "$title" "$color" "$duration" "$status"
+    if ! curl --fail --silent --show-error --max-time 10 \
+      -H 'Content-Type: application/json' \
+      --data-binary "$payload" "$(<discord.txt)" >/dev/null; then
+      echo "Warning: Discord notification failed" >&2
+    fi
+  fi
+  return "$status"
+}
+trap notify_discord EXIT
+
+if [[ ! -f keys/.env ]]; then
+  echo "Error: keys/.env not found" >&2
+  exit 1
+fi
+
+set -a
+source keys/.env
+set +a
+
+if [[ -z "${JKS_PATH:-}" || ! -f "$JKS_PATH" ]]; then
+  echo "Error: JKS_PATH must point to an existing keystore file" >&2
+  exit 1
+fi
+if [[ -z "${JKS_PASSWORD:-}" ]]; then
+  echo "Error: JKS_PASSWORD is not set" >&2
+  exit 1
+fi
+
+if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
+  echo "Installing Android SDK at $ANDROID_HOME..."
+  make androidsdk
+fi
+version="$(make -s artifact-version)"
+bundle="tailscale-release-$version.aab"
+if [[ "$reuse" == true && -f "$bundle" ]]; then
+  echo "Reusing AAB: $bundle"
+else
+  make release GOMOBILE_TARGET=android/arm64 GOMOBILE_ANDROID_API=31
+fi
+printf "%s" "$JKS_PASSWORD" | bundletool build-apks \
+  --bundle="$bundle" \
+  --output="tailscale-release-$version.apks" \
+  --ks="$JKS_PATH" \
+  --ks-key-alias=tailscale \
+  --ks-pass=file:/dev/stdin \
+  --overwrite
