@@ -77,22 +77,6 @@ if [[ -z "${JKS_PASSWORD:-}" ]]; then
   exit 1
 fi
 
-find_build_tool() {
-  local tool="$1" sdk build_tools
-  if command -v "$tool" >/dev/null 2>&1; then
-    command -v "$tool"
-    return
-  fi
-  for sdk in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}" "$HOME/Android/Sdk" "$HOME/Library/Android/sdk"; do
-    [[ -n "$sdk" && -d "$sdk/build-tools" ]] || continue
-    for build_tools in "$sdk"/build-tools/*; do
-      if [[ -x "$build_tools/$tool" ]]; then
-        printf '%s\n' "$build_tools/$tool"
-      fi
-    done
-  done | sort -V | tail -n 1
-}
-
 version="$(make -s artifact-version)"
 archive="$PWD/andtail-$version.apks"
 if [[ "$reuse" == true && -f "$archive" ]]; then
@@ -110,17 +94,23 @@ if [[ ! -f "$archive" ]]; then
 fi
 
 # Reused APKS still need SDK tools for alignment and signing.
-zipalign="$(find_build_tool zipalign)"
-apksigner="$(find_build_tool apksigner)"
-if [[ -z "$zipalign" || -z "$apksigner" ]]; then
-  make androidsdk
-  zipalign="$(find_build_tool zipalign)"
-  apksigner="$(find_build_tool apksigner)"
-fi
-if [[ -z "$zipalign" || -z "$apksigner" ]]; then
-  echo "zipalign and apksigner are required in PATH or Android SDK build-tools." >&2
+build_tools_version="$(sed -n 's/^androidBuildToolsVersion=//p' android/gradle.properties | tr -d '\r')"
+if [[ -z "$build_tools_version" ]]; then
+  echo "Error: androidBuildToolsVersion is missing from android/gradle.properties" >&2
   exit 1
 fi
+build_tools_dir="$ANDROID_HOME/build-tools/$build_tools_version"
+zipalign="$build_tools_dir/zipalign"
+apksigner="$build_tools_dir/apksigner"
+if [[ ! -x "$zipalign" || ! -x "$apksigner" ]]; then
+  echo "Installing required Android Build Tools $build_tools_version at $ANDROID_HOME..."
+  make androidsdk
+fi
+if [[ ! -x "$zipalign" || ! -x "$apksigner" ]]; then
+  echo "Error: zipalign and apksigner are required in $build_tools_dir" >&2
+  exit 1
+fi
+echo "Using Android Build Tools: $build_tools_dir"
 output="$PWD/andtail-$version.apk"
 
 umask 077
