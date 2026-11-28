@@ -32,6 +32,11 @@ for published builds and release-specific installation instructions. A release
 may not yet be available.
 
 - This fork currently requires **Android 13 (API 33) or later**.
+- Release APKs from this repository contain no locale-specific resources and
+  include only xxhdpi density resources (480 dpi, above the xhdpi reference of
+  320 dpi and below the xxxhdpi reference of 640 dpi). These reference values
+  are not fixed density-bucket boundaries; Android may scale resources on
+  screens with other densities.
 - **AndTail supports ARM64 (arm64-v8a) only.** Builds for other architectures
   are not guaranteed to work. This limitation applies to AndTail, not
   necessarily to the upstream Tailscale Android client.
@@ -92,16 +97,6 @@ The following material is adapted from the upstream README. References to
 official packages, stores, services, and the Tailscale team describe the
 **upstream project**, not AndTail. Build commands and application IDs below are
 adapted where applicable to this fork.
-
-### Tailscale Android Client
-
-https://tailscale.com
-
-Private WireGuard® networks made easy
-
-## Overview
-
-This repository contains the open source Tailscale Android client.
 
 ## Using
 
@@ -304,3 +299,13 @@ contributors. See https://tailscale.com/company for information about Tailscale.
 This fork is maintained independently.
 
 WireGuard is a registered trademark of Jason A. Donenfeld.
+
+## Upstream introduction
+
+### Tailscale Android Client
+
+https://tailscale.com
+
+Private WireGuard® networks made easy
+
+The upstream repository contains the open source Tailscale Android client.
