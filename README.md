@@ -48,7 +48,7 @@ may not yet be available.
 ## Issues and contributions
 
 Report fork-specific bugs to
-[this repository's issue tracker](https://github.com/YG1ee/tailscale-android-underground/issues).
+[this repository's issue tracker](https://github.com/YG1ee/AndTail/issues).
 Do not send issues caused by this fork directly to upstream. If a problem also
 occurs in the official client, follow the upstream project's reporting process.
 
@@ -346,7 +346,7 @@ adb shell pm uninstall com.yg1ee.andtail
 ## Bugs
 
 For this fork, use
-[this repository's issue tracker](https://github.com/YG1ee/tailscale-android-underground/issues).
+[this repository's issue tracker](https://github.com/YG1ee/AndTail/issues).
 For problems reproduced with the official client or problems with the hosted
 service, consult [the upstream issue tracker](https://github.com/tailscale/tailscale/issues).
 

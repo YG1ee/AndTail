@@ -43,10 +43,10 @@
 
     <!-- Strings for the bug reporting screen -->
     <string name="bug_report_title">Report a bug</string>
-    <string name="bug_report_instructions_prefix">To report a bug,&#160;</string>
-    <string name="bug_report_instructions_linktext">contact our support team&#160;</string>
-    <string name="bug_report_instructions_suffix"> and include the identifier below.</string>
-    <string name="bug_report_id_desc">This ID helps us find the event in our diagnostic logs. This process does not share any of your personally-identifiable information.</string>
+    <string name="bug_report_instructions_prefix">AndTail is an unofficial fork of Tailscale. Report bugs to&#160;</string>
+    <string name="bug_report_instructions_linktext">the AndTail GitHub issue tracker</string>
+    <string name="bug_report_instructions_suffix">, not Tailscale support. Include your app version, Android version, device model, steps to reproduce, and the expected and actual behavior.</string>
+    <string name="bug_report_privacy_notice">GitHub issues are public. Do not include passwords, authentication keys, personal information, or unredacted logs and screenshots. AndTail maintainers cannot access Tailscale diagnostic logs using a bug report ID.</string>
 
     <!-- Strings for the settings screen -->
     <string name="settings_title">Settings</string>

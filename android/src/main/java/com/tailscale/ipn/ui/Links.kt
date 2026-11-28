@@ -21,7 +21,7 @@ object Links {
   const val INSTALL_UNSTABLE_KB_URL = "https://tailscale.com/kb/1083/install-unstable"
   const val MAGICDNS_KB_URL = "https://tailscale.com/kb/1081/magicdns"
   const val TROUBLESHOOTING_KB_URL = "https://tailscale.com/kb/1023/troubleshooting"
-  const val SUPPORT_URL = "https://tailscale.com/contact/support#support-form"
+  const val BUG_REPORT_URL = "https://github.com/YG1ee/AndTail/issues"
   const val TAILDROP_KB_URL = "https://tailscale.com/kb/1106/taildrop"
   const val TAILFS_KB_URL = "https://tailscale.com/kb/1106/taildrop"
   const val SUBNET_ROUTERS_KB_URL = "https://tailscale.com/kb/1019/subnets"
