@@ -233,6 +233,36 @@ make install
 
 ## Building a release
 
+### Signing configuration for APK build scripts
+
+`make-apks.sh` and `make-apk.sh` read `JKS_PATH` and `JKS_PASSWORD` from the
+environment. If either variable is missing or empty, they source `.env.andtail`
+from the repository root, preserving nonempty values supplied through the
+environment. The keystore must contain
+a key with the alias `tailscale`, using the same password for the key and
+keystore.
+
+For local builds, create `.env.andtail` in the repository root:
+
+```sh
+JKS_PATH="$HOME/.andtail/release.jks"
+JKS_PASSWORD='replace-with-your-password'
+```
+
+Restrict the credentials file and keystore permissions to `600`, then run:
+
+```sh
+chmod 600 .env.andtail
+./make-apk.sh
+```
+
+The file is Git-ignored and uses shell syntax; source only trusted content.
+The variables are inherited by build subprocesses but are not retained in the
+calling shell. In CI, supply both variables through secret environment
+variables and provision the keystore separately; no credentials file is needed.
+
+### Release version and bundles
+
 The Android version name uses the version in `ANDTAIL_VERSION` followed by the
 Tailscale dependency's version and commit hash, for example
 `1.10.0+ts1.105.280.ge0d532cca`.

@@ -56,14 +56,17 @@ if ! command -v apkeditor >/dev/null 2>&1; then
   echo "apkeditor not found. Run this script in the project's Nix environment." >&2
   exit 1
 fi
-if [[ ! -f keys/.env ]]; then
-  echo "Error: keys/.env not found" >&2
-  exit 1
+if [[ -z "${JKS_PATH:-}" || -z "${JKS_PASSWORD:-}" ]]; then
+  if [[ -f .env.andtail ]]; then
+    provided_jks_path="${JKS_PATH:-}"
+    provided_jks_password="${JKS_PASSWORD:-}"
+    source ./.env.andtail
+    JKS_PATH="${provided_jks_path:-${JKS_PATH:-}}"
+    JKS_PASSWORD="${provided_jks_password:-${JKS_PASSWORD:-}}"
+    unset provided_jks_path provided_jks_password
+  fi
 fi
-
-set -a
-source keys/.env
-set +a
+export JKS_PATH JKS_PASSWORD
 
 if [[ -z "${JKS_PATH:-}" || ! -f "$JKS_PATH" ]]; then
   echo "Error: JKS_PATH must point to an existing keystore file" >&2

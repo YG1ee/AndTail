@@ -69,3 +69,4 @@ tailscale.version
 
 # local tmp folder
 .tmp/
+/.env.andtail
