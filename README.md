@@ -145,6 +145,11 @@ make install
 
 ## Building a release
 
+The Android version name uses the version in `ANDTAIL_VERSION` followed by the
+Tailscale dependency's version and commit hash, for example
+`1.10.0+ts1.105.280.ge0d532cca`.
+Update `ANDTAIL_VERSION` when preparing a new release.
+
 Use `make tag_release` to stamp the Play Store version code, update the version
 name, and tag the current commit. The version code is derived from wall-clock
 time (minutes since the Unix epoch) at release time and committed into
