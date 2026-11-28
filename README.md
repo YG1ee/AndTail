@@ -1,4 +1,99 @@
-# Tailscale Android Client
+# AndTail — Unofficial Tailscale Android Fork
+
+AndTail is an independently maintained fork of the
+[Tailscale Android client](https://github.com/tailscale/tailscale-android).
+It is not affiliated with, endorsed by, or supported by Tailscale Inc.
+Builds distributed by this project are independently built and signed.
+
+## Changes from upstream
+
+The current `downstream` branch adds the following changes relative to the
+upstream code incorporated at commit
+[`9e1fe84`](https://github.com/tailscale/tailscale-android/commit/9e1fe84):
+
+- **Split tunneling app search:** filter apps by their name or package name.
+- **Easier app selection:** tap an entire app row to toggle its selection.
+- **Select all when switching modes:** optionally select all apps when switching
+  between include and exclude modes.
+- **JSON import and export:** save and restore the split tunneling mode, app
+  list, and selected exit node. Imports skip apps that are not installed and
+  report when an exit node cannot be applied.
+- **UI fixes:** improve spacing and fix the clipped split tunneling loading
+  indicator.
+- **Separate application ID:** use `com.yg1ee.andtail` instead of
+  `com.tailscale.ipn`.
+- **Fork versioning:** combine `ANDTAIL_VERSION` with the Tailscale dependency's
+  version and commit hash.
+
+## Downloads and compatibility
+
+See this fork's [GitHub Releases](https://github.com/YG1ee/tailscale-android-underground/releases)
+for published builds and release-specific installation instructions. A release
+may not yet be available.
+
+- This fork currently requires **Android 13 (API 33) or later**.
+- **AndTail supports ARM64 (arm64-v8a) only.** Builds for other architectures
+  are not guaranteed to work. This limitation applies to AndTail, not
+  necessarily to the upstream Tailscale Android client.
+- Its application ID is `com.yg1ee.andtail`. It is a separate app, not an
+  in-place update to the official Tailscale client; do not assume existing app
+  data or sign-in state will be migrated.
+- Updates to an existing installation require a compatible signing certificate.
+- The official store and package links in the upstream reference below install
+  the official client, **not this fork**, and do not include these changes.
+
+## Issues and contributions
+
+Report fork-specific bugs to
+[this repository's issue tracker](https://github.com/YG1ee/tailscale-android-underground/issues).
+Do not send issues caused by this fork directly to upstream. If a problem also
+occurs in the official client, follow the upstream project's reporting process.
+
+See the upstream contribution policy below when preparing upstream contributions.
+
+## License and attribution
+
+The original client is copyright Tailscale and its contributors and is
+distributed under the [BSD-3-Clause license](LICENSE). Keep the original
+copyright notices, license conditions, and disclaimer when redistributing source
+or binaries. See also the additional patent grant and its limitations in
+[PATENTS](PATENTS).
+
+Dependencies have their own licenses. Binary releases must include the required
+copyright and license notices in accompanying documentation or other distribution
+materials, including any required third-party notices. The upstream licenses
+page alone should not be assumed to describe this fork's exact dependency set.
+
+Tailscale is a registered trademark of Tailscale Inc. WireGuard is a registered
+trademark of Jason A. Donenfeld. The source license does not grant permission to
+claim endorsement by Tailscale or its contributors.
+
+## Release checklist for maintainers
+
+- Exclude signing keys, passwords, `.env` files, and other credentials from
+  commits and release assets; review staged changes and repository history
+  before making the repository public.
+- Clearly distinguish the fork from the official client in its app name,
+  icons, release descriptions, and support links. Do not imply official
+  endorsement.
+- Bundle the project license and the notices required by the actual Android and
+  Go dependencies with binary distributions.
+- Commit the intended source changes before tagging. Publish signed installable
+  APKs, supported Android versions and architectures, checksums, and signing
+  certificate information.
+- Verify release instructions against the actual build configuration. Creating
+  a Git tag does not build artifacts or publish a GitHub Release.
+
+---
+
+## Upstream documentation and build reference
+
+The following material is adapted from the upstream README. References to
+official packages, stores, services, and the Tailscale team describe the
+**upstream project**, not AndTail. Build commands and application IDs below are
+adapted where applicable to this fork.
+
+### Tailscale Android Client
 
 https://tailscale.com
 
@@ -93,8 +188,8 @@ nix develop
 ```
 
 The flake provides host tools such as Java, `make`, `curl`, and `git`, and
-points the build at a repo-local Android SDK in `./android-sdk`. The SDK
-directory is ignored by Git and is reused across builds.
+uses `ANDROID_SDK_ROOT` or `ANDROID_HOME` when set, otherwise defaulting to
+`~/Android/Sdk` on Linux or `~/Library/Android/sdk` on macOS.
 
 `nix develop` starts Bash by default, regardless of your login shell. To use
 your preferred shell instead, start it explicitly, for example:
@@ -150,16 +245,25 @@ Tailscale dependency's version and commit hash, for example
 `1.10.0+ts1.105.280.ge0d532cca`.
 Update `ANDTAIL_VERSION` when preparing a new release.
 
-Use `make tag_release` to stamp the Play Store version code, update the version
-name, and tag the current commit. The version code is derived from wall-clock
-time (minutes since the Unix epoch) at release time and committed into
-`android/build.gradle`, so it increases monotonically across all builds and
-branches while staying fixed for any given commit.
+`make tag_release` creates a local annotated tag using `VERSION_LONG` from
+`tailscale.version`. It does not stamp or commit a version code, build an APK,
+or publish a GitHub Release. For a fork release, choose a tag that identifies
+the intended `ANDTAIL_VERSION` and committed source.
 
-We only guarantee to support the latest Go release and any Go beta or
-release candidate builds (currently Go 1.14) in module mode. It might
-work in earlier Go versions or in GOPATH mode, but we're making no
-effort to keep those working.
+The version code is computed at build time in `android/build.gradle.kts` from
+minutes since the Unix epoch, multiplied by 10, with a platform suffix
+(0 for phone/tablet, 1 for TV). Supply `VERSION_CODE_BASE` to use a fixed base
+for a coordinated build. Rebuilding the same commit at a different time can
+produce a different version code; ensure it increases for subsequent updates.
+
+`make release` and `make release-tv` build signed Android App Bundles (AABs)
+using `JKS_PATH` and `JKS_PASSWORD`. An AAB is not a directly installable APK.
+The current workflows do not automatically publish GitHub Releases; prepare
+and verify signed installable APKs separately before attaching them to a release.
+Do not publish a debug build as a production release.
+
+Use the Go version declared in `go.mod` and the project toolchain configuration
+in `go.toolchain.rev`; do not rely on historical Go version guidance.
 
 ## Developing on a Fire Stick TV
 
@@ -171,16 +275,18 @@ Then some useful commands:
 ```
 adb connect 10.2.200.213:5555
 adb install -r tailscale-fdroid.apk
-adb shell am start -n com.tailscale.ipn/com.tailscale.ipn.MainActivity
-adb shell pm uninstall com.tailscale.ipn
+adb shell am start -n com.yg1ee.andtail/com.tailscale.ipn.MainActivity
+adb shell pm uninstall com.yg1ee.andtail
 ```
 
 ## Bugs
 
-Please file any issues about this code or the hosted service on
-[the tailscale issue tracker](https://github.com/tailscale/tailscale/issues).
+For this fork, use
+[this repository's issue tracker](https://github.com/YG1ee/tailscale-android-underground/issues).
+For problems reproduced with the official client or problems with the hosted
+service, consult [the upstream issue tracker](https://github.com/tailscale/tailscale/issues).
 
-## Contributing
+## Upstream contributing policy
 
 `under_construction.gif`
 
@@ -191,10 +297,10 @@ We require [Developer Certificate of
 Origin](https://en.wikipedia.org/wiki/Developer_Certificate_of_Origin)
 `Signed-off-by` lines in commits.
 
-## About Us
+## About the upstream project
 
-We are [Tailscale](https://tailscale.com). See
-https://tailscale.com/company for more about us and what we're
-building.
+The original client is developed by [Tailscale](https://tailscale.com) and its
+contributors. See https://tailscale.com/company for information about Tailscale.
+This fork is maintained independently.
 
 WireGuard is a registered trademark of Jason A. Donenfeld.

@@ -21,7 +21,7 @@ android {
 
   defaultConfig {
     applicationId = "com.yg1ee.andtail"
-    minSdk = 26
+    minSdk = 33
     targetSdk = providers.gradleProperty("androidApiLevel").get().toInt()
 
     versionCode = computeVersionCode()

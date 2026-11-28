@@ -45,7 +45,7 @@
 
           shellProfile = ''
             export JAVA_HOME="${pkgs.jdk21.home}"
-            export ANDROID_SDK_ROOT="''${ANDROID_SDK_ROOT:-$PWD/android-sdk}"
+            export ANDROID_SDK_ROOT="''${ANDROID_SDK_ROOT:-''${ANDROID_HOME:-$HOME/${if pkgs.stdenv.isDarwin then "Library/Android/sdk" else "Android/Sdk"}}}"
             export ANDROID_HOME="''${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
             export PATH="$PWD/tool:$PWD/android/build/go/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 

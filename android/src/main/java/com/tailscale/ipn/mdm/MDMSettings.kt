@@ -116,7 +116,7 @@ object MDMSettings {
   val deviceSerialNumber =
       StringMDMSetting(
           "DeviceSerialNumber",
-          "Serial number of the device that is running Tailscale",
+          "Serial number of the device that is running AndTail",
       )
 
   val useTailscaleDNSSettings =

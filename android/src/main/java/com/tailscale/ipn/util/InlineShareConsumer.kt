@@ -55,7 +55,7 @@ object InlineShareConsumer {
     }
     // setPrimaryClip is a binder call: it throws on oversized payloads.
     return runCatching {
-      cm.setPrimaryClip(ClipData.newPlainText("Tailscale", content))
+      cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.app_name), content))
       Toast.makeText(context, R.string.taildrop_copied_to_clipboard, Toast.LENGTH_SHORT).show()
     }
         .onFailure { TSLog.w(TAG, "copyToClipboard failed: $it") }

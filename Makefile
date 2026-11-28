@@ -26,6 +26,8 @@ export TS_USE_TOOLCHAIN=1
 # As of 2026-04-15, we disable netmap caching on Android until we have UI
 # affordances for debugging it.
 GOMOBILE_BUILD_TAGS := ts_omit_cachenetmap
+GOMOBILE_TARGET ?= android
+GOMOBILE_ANDROID_API ?= 31
 
 # Pull androidApiLevel from gradle.properties.
 ANDROID_API_LEVEL := $(shell grep '^androidApiLevel=' android/gradle.properties | cut -d'=' -f2)
@@ -99,9 +101,11 @@ else ifeq ($(HOST_OS),darwin)
     STRIP_TOOL := $(NDK_ROOT)/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-objcopy
 endif
 
+ifneq ($(MAKECMDGOALS),artifact-version)
 $(info Using ANDROID_HOME: $(ANDROID_HOME))
 $(info Using NDK_ROOT: $(NDK_ROOT))
 $(info Using STRIP_TOOL: $(STRIP_TOOL))
+endif
 
 # Attempt to find Android Studio for Linux configuration, which does not have a
 # predetermined location.
@@ -160,16 +164,19 @@ tailscale-debug: $(DEBUG_APK)
 $(DEBUG_APK): libtailscale debug-symbols version gradle-dependencies build-unstripped-aar
 	(cd android && ./gradlew test assembleDebug)
 	install -C android/build/outputs/apk/debug/android-debug.apk $@
+	@version="$$( $(MAKE) -s artifact-version )"; cp "$@" "tailscale-debug-$$version.apk"
 
 # Builds the release AAB and signs it (phone/tablet/chromeOS variant)
 .PHONY: release
 release: jarsign-env $(RELEASE_AAB)
 	@jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore $(JKS_PATH) -storepass $(JKS_PASSWORD) $(RELEASE_AAB) tailscale
+	@version="$$( $(MAKE) -s artifact-version )"; cp "$(RELEASE_AAB)" "tailscale-release-$$version.aab"
 
 # Builds the release AAB and signs it (androidTV variant)
 .PHONY: release-tv
 release-tv: jarsign-env $(RELEASE_TV_AAB)
 	@jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore $(JKS_PATH) -storepass $(JKS_PASSWORD) $(RELEASE_TV_AAB) tailscale
+	@version="$$( $(MAKE) -s artifact-version )"; cp "$(RELEASE_TV_AAB)" "tailscale-tv-release-$$version.aab"
 
 # gradle-dependencies groups together the android sources and libtailscale needed to assemble tests/debug/release builds.
 .PHONY: gradle-dependencies
@@ -205,6 +212,10 @@ tailscale.version: go.mod go.sum go.toolchain.rev $(wildcard .git/HEAD)
 version: tailscale.version
 	@cat tailscale.version
 
+.PHONY: artifact-version
+artifact-version: ANDTAIL_VERSION
+	@cat ANDTAIL_VERSION
+
 # ------------------------------------------------------------------------------
 # Go Build Targets (Unstripped AAR, Debug Symbols, Stripped SO, Packaging)
 # ------------------------------------------------------------------------------
@@ -229,7 +240,7 @@ build-unstripped-aar: tailscale.version $(GOBIN)/gomobile
 	rm -f $(ABS_UNSTRIPPED_AAR)
 	# The -linkmode=external -extldflags=-Wl,-z,max-page-size=16384 is specific to NDK 23
 	# to support 16kb page sizes.  Your mileage may vary with other NDK versions.
-	$(GOBIN)/gomobile bind -target android -androidapi 26 \
+	$(GOBIN)/gomobile bind -target $(GOMOBILE_TARGET) -androidapi $(GOMOBILE_ANDROID_API) \
 		-tags "$$(./build-tags.sh) $(GOMOBILE_BUILD_TAGS)" \
 		-ldflags "-linkmode=external -extldflags=-Wl,-z,max-page-size=16384 $$(./version-ldflags.sh)" \
 		-o $(ABS_UNSTRIPPED_AAR) ./libtailscale || { echo "gomobile bind failed"; exit 1; }
@@ -266,6 +277,7 @@ $(LIBTAILSCALE_AAR): libgojni.so.stripped $(UNSTRIPPED_AAR)
 	mkdir temp_aar
 	unzip $(ABS_UNSTRIPPED_AAR) -d temp_aar
 	cp libgojni.so.stripped temp_aar/$(ARM64_SO_PATH)
+	rm -f $(LIBTAILSCALE_AAR)
 	(cd temp_aar && zip -r ../$(LIBTAILSCALE_AAR) .)
 	rm -rf temp_aar
 
@@ -415,7 +427,7 @@ install: $(DEBUG_APK) ## Install the debug APK on a connected device
 
 .PHONY: run
 run: install ## Run the debug APK on a connected device
-	adb shell am start -n com.tailscale.ipn/com.tailscale.ipn.MainActivity
+	adb shell am start -n com.yg1ee.andtail/com.tailscale.ipn.MainActivity
 
 .PHONY: docker-build-image
 docker-build-image: ## Builds the docker image for the android build environment if it does not exist
