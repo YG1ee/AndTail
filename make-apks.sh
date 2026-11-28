@@ -75,15 +75,16 @@ if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
   make androidsdk
 fi
 version="$(make -s artifact-version)"
-bundle="tailscale-release-$version.aab"
+bundle="andtail-$version.aab"
 if [[ "$reuse" == true && -f "$bundle" ]]; then
   echo "Reusing AAB: $bundle"
 else
   make release GOMOBILE_TARGET=android/arm64 GOMOBILE_ANDROID_API=31
+  cp "tailscale-release-$version.aab" "$bundle"
 fi
 printf "%s" "$JKS_PASSWORD" | bundletool build-apks \
   --bundle="$bundle" \
-  --output="tailscale-release-$version.apks" \
+  --output="andtail-$version.apks" \
   --ks="$JKS_PATH" \
   --ks-key-alias=tailscale \
   --ks-pass=file:/dev/stdin \

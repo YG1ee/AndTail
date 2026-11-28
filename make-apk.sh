@@ -94,7 +94,7 @@ find_build_tool() {
 }
 
 version="$(make -s artifact-version)"
-archive="$PWD/tailscale-release-$version.apks"
+archive="$PWD/andtail-$version.apks"
 if [[ "$reuse" == true && -f "$archive" ]]; then
   echo "Reusing APKS: $archive"
 else
@@ -121,7 +121,7 @@ if [[ -z "$zipalign" || -z "$apksigner" ]]; then
   echo "zipalign and apksigner are required in PATH or Android SDK build-tools." >&2
   exit 1
 fi
-output="$PWD/tailscale-release-$version.apk"
+output="$PWD/andtail-$version.apk"
 
 umask 077
 temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/tailscale-apk.XXXXXXXX")"
