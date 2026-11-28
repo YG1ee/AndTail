@@ -153,7 +153,7 @@ func (e *androidEnv) loginWithDebugBroadcast(t *testing.T) {
 	e.adb.run(t,
 		"shell", "am", "broadcast",
 		"-a", loginAction,
-		"-n", androidPackage+"/.IPNReceiver",
+		"-n", androidPackage+"/com.tailscale.ipn.IPNReceiver",
 		"--include-stopped-packages",
 		"--es", "control_url", e.controlURL,
 		"--es", "auth_key", authKey,

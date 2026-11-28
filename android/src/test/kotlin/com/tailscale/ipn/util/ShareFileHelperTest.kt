@@ -28,7 +28,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 
 class ShareFileHelperTest {
-  private val internalDir = "/data/user/0/com.tailscale.ipn/files"
+  private val internalDir = "/data/user/0/com.yg1ee.andtail/files"
   private val pickedDir = "content://com.android.externalstorage.documents/tree/primary%3ADownload"
 
   // A transfer that arrives before a folder is picked blocks until setUri. It must resume against
