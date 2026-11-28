@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -31,6 +32,8 @@ type uiNode struct {
 	Desc       string   `xml:"content-desc,attr"`
 	Checkable  bool     `xml:"checkable,attr"`
 	Checked    bool     `xml:"checked,attr"`
+	Clickable  bool     `xml:"clickable,attr"`
+	Enabled    bool     `xml:"enabled,attr"`
 	Focused    bool     `xml:"focused,attr"`
 	Bounds     string   `xml:"bounds,attr"`
 	Children   []uiNode `xml:"node"`
@@ -89,6 +92,25 @@ func (s uiScreen) pkg() string {
 	return s.nodes[0].Package
 }
 
+// row returns the innermost clickable node that holds a match, which is the row a text sits in.
+func (s uiScreen) row(match func(uiNode) bool) (uiNode, bool) {
+	var row uiNode
+	var found bool
+	for _, n := range s.nodes {
+		if n.Clickable && n.holds(match) {
+			row, found = n, true
+		}
+	}
+	return row, found
+}
+
+func (n uiNode) holds(match func(uiNode) bool) bool {
+	if match(n) {
+		return true
+	}
+	return slices.ContainsFunc(n.Children, func(c uiNode) bool { return c.holds(match) })
+}
+
 func withText(text string) func(uiNode) bool {
 	return func(n uiNode) bool { return n.Text == text }
 }
@@ -103,6 +125,16 @@ func withClass(class string) func(uiNode) bool {
 
 func withResourceIDSuffix(suffix string) func(uiNode) bool {
 	return func(n uiNode) bool { return strings.HasSuffix(n.ResourceID, suffix) }
+}
+
+func withTextFold(text string) func(uiNode) bool {
+	return func(n uiNode) bool { return strings.EqualFold(n.Text, text) }
+}
+
+func withTextPrefixFold(prefix string) func(uiNode) bool {
+	return func(n uiNode) bool {
+		return len(n.Text) >= len(prefix) && strings.EqualFold(n.Text[:len(prefix)], prefix)
+	}
 }
 
 var boundsRE = regexp.MustCompile(`^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$`)
@@ -137,7 +169,12 @@ func dumpUI(adb adbRunner) (uiScreen, error) {
 
 func pollUI(t *testing.T, adb adbRunner, what string, step func(uiScreen) bool) uiScreen {
 	t.Helper()
-	deadline := time.Now().Add(*waitTimeout)
+	return pollUIFor(t, adb, what, *waitTimeout, step)
+}
+
+func pollUIFor(t *testing.T, adb adbRunner, what string, timeout time.Duration, step func(uiScreen) bool) uiScreen {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
 	var last uiScreen
 	var lastErr error
 	for time.Now().Before(deadline) {
@@ -153,7 +190,7 @@ func pollUI(t *testing.T, adb adbRunner, what string, step func(uiScreen) bool) 
 		time.Sleep(500 * time.Millisecond)
 	}
 	logUIDiagnostics(t, adb, last, lastErr)
-	t.Fatalf("timed out after %v waiting for %s", *waitTimeout, what)
+	t.Fatalf("timed out after %v waiting for %s", timeout, what)
 	return uiScreen{}
 }
 
@@ -174,24 +211,34 @@ func tap(t *testing.T, adb adbRunner, n uiNode) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	adb.run(t, "shell", "input", "tap", strconv.Itoa(x), strconv.Itoa(y))
+	adb.shell(t, "input", "tap", strconv.Itoa(x), strconv.Itoa(y))
+}
+
+func swipeUp(t *testing.T, adb adbRunner) {
+	t.Helper()
+	out := adb.shellOutput(t, "wm", "size")
+	var w, h int
+	if _, err := fmt.Sscanf(strings.TrimSpace(out[strings.LastIndex(out, ":")+1:]), "%dx%d", &w, &h); err != nil {
+		t.Fatalf("parsing wm size %q: %v", out, err)
+	}
+	adb.shell(t, "input", "swipe", strconv.Itoa(w/2), strconv.Itoa(h*3/4), strconv.Itoa(w/2), strconv.Itoa(h/4))
 }
 
 func typeInto(t *testing.T, adb adbRunner, field uiNode, text string) {
 	t.Helper()
 	tap(t, adb, field)
 	waitForNode(t, adb, "a focused text field", func(n uiNode) bool { return n.Class == editTextClass && n.Focused })
-	adb.run(t, "shell", "input", "text", text)
+	adb.shell(t, "input", "text", text)
 	waitForNode(t, adb, fmt.Sprintf("a text field showing %q", text), func(n uiNode) bool { return n.Class == editTextClass && n.Text == text })
 }
 
 func prepareDeviceForUI(t *testing.T, adb adbRunner) {
 	t.Helper()
-	adb.run(t, "shell", "svc", "power", "stayon", "true")
-	adb.run(t, "shell", "input", "keyevent", "KEYCODE_WAKEUP")
-	adb.run(t, "shell", "wm", "dismiss-keyguard")
+	adb.shell(t, "svc", "power", "stayon", "true")
+	adb.shell(t, "input", "keyevent", "KEYCODE_WAKEUP")
+	adb.shell(t, "wm", "dismiss-keyguard")
 	for _, setting := range []string{"window_animation_scale", "transition_animation_scale", "animator_duration_scale"} {
-		adb.run(t, "shell", "settings", "put", "global", setting, "0")
+		adb.shell(t, "settings", "put", "global", setting, "0")
 	}
 }
 
@@ -313,5 +360,25 @@ func TestParseUIDump(t *testing.T) {
 		if err := checkDumpOutput(out); err == nil {
 			t.Errorf("checkDumpOutput accepted %q", out)
 		}
+	}
+}
+
+func TestUIRow(t *testing.T) {
+	const dump = `<hierarchy rotation="0"><node clickable="true" package="com.tailscale.ipn" bounds="[0,0][1080,2400]"><node clickable="true" bounds="[42,300][1038,470]"><node text="EXIT NODE" bounds="[84,320][300,350]" /><node text="%s" bounds="[84,360][400,410]" /></node><node clickable="true" bounds="[0,600][1080,700]"><node text="tsnetpeer" bounds="[84,620][400,680]" /></node></node></hierarchy>`
+	for _, headline := range []string{"None", "tsnetpeer"} {
+		s, err := parseUIDump(fmt.Sprintf(dump, headline))
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, found := s.row(withText("EXIT NODE"))
+		if !found || row.Bounds != "[42,300][1038,470]" {
+			t.Fatalf("row bounds = %q, found=%v; want [42,300][1038,470]", row.Bounds, found)
+		}
+		if got, want := row.holds(withText("tsnetpeer")), headline == "tsnetpeer"; got != want {
+			t.Errorf("with headline %q, the row holds tsnetpeer = %v; want %v", headline, got, want)
+		}
+	}
+	if _, found := (uiScreen{nodes: []uiNode{{Text: "EXIT NODE"}}}).row(withText("EXIT NODE")); found {
+		t.Errorf("row found a row with no clickable node")
 	}
 }

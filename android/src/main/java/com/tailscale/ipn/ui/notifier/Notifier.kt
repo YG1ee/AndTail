@@ -12,6 +12,7 @@ import com.tailscale.ipn.ui.model.Ipn.Notify
 import com.tailscale.ipn.ui.model.IpnState
 import com.tailscale.ipn.ui.model.Netmap
 import com.tailscale.ipn.ui.model.NodeID
+import com.tailscale.ipn.ui.model.StableNodeID
 import com.tailscale.ipn.ui.model.Tailcfg
 import com.tailscale.ipn.ui.util.set
 import com.tailscale.ipn.util.InlineShareInboxStore
@@ -36,6 +37,11 @@ internal fun Notify.hasNetworkMapChanges(): Boolean =
         !PeersChanged.isNullOrEmpty() ||
         !PeersRemoved.isNullOrEmpty() ||
         !UserProfiles.isNullOrEmpty()
+
+data class SelfNodeUpdate(
+    val revision: Long,
+    val stableID: StableNodeID?,
+)
 
 // Notifier is a wrapper around the IPN Bus notifier.  It provides a way to watch
 // for changes in various parts of the Tailscale engine.  You will typically only use
@@ -72,6 +78,9 @@ object Notifier {
   // notification because POST_NOTIFICATIONS was denied.
   private val _inlineShareInbox = MutableStateFlow(InlineShareInboxStore.load())
   val inlineShareInbox: StateFlow<List<PendingInlineShare>> = _inlineShareInbox
+
+  private val _selfNodeUpdate = MutableStateFlow<SelfNodeUpdate?>(null)
+  val selfNodeUpdate: StateFlow<SelfNodeUpdate?> = _selfNodeUpdate
 
   fun appendInlineShare(p: PendingInlineShare) {
     _inlineShareInbox.update { it + p }
@@ -135,6 +144,8 @@ object Notifier {
                 }
               }
               updateNetworkMap(notify)
+              _selfNodeUpdate.update { previous -> notify.nextSelfNodeUpdate(previous) }
+
               notify.Prefs?.let(prefs::set)
               notify.Engine?.let(engineStatus::set)
               notify.TailFSShares?.let(tailFSShares::set)
@@ -196,7 +207,16 @@ object Notifier {
     }
 
     val cur = _netmap.value
-    var next = initial?.toNetworkMapOrNull(userProfiles.toMap()) ?: cur
+
+    // InitialStatus is a snapshot of the current backend state, not a delta.
+    // Replace the previous map even if the snapshot has no self node, which can
+    // happen before login or after logout.
+    var next =
+        if (initial != null) {
+          initial.toNetworkMapOrNull(userProfiles.toMap())
+        } else {
+          cur
+        }
 
     if (initial != null && next == null) {
       _netmap.set(null)
@@ -206,24 +226,28 @@ object Notifier {
       return
     }
 
-    if (next == null) {
-      return
+    val self = notify.SelfChange
+    if (initial == null && self != null) {
+      if (next == null || !next.isSameSelf(self)) {
+        // A self node change is a profile boundary. It resets the implicit bus
+        // state, so the publisher must resend any UserProfiles referenced by the
+        // new profile. Clear before applying this Notify's UserProfiles below so
+        // profiles included in the same update are retained.
+        userProfiles.clear()
+        next = self.toEmptyNetworkMap()
+        if (BuildConfig.DEBUG) {
+          TSLog.d(
+              TAG,
+              "received self change for a different node; cleared peers and users before applying deltas",
+          )
+        }
+      }
     }
 
-    val self = notify.SelfChange
-    if (initial == null && self != null && !next.isSameSelf(self)) {
-      // A self node change is a profile boundary. It resets the implicit bus
-      // state, so the publisher must resend any UserProfiles referenced by the
-      // new profile. Clear before applying this Notify's UserProfiles below so
-      // profiles included in the same update are retained.
-      userProfiles.clear()
-      next = self.toEmptyNetworkMap()
-      if (BuildConfig.DEBUG) {
-        TSLog.d(
-            TAG,
-            "received self change for a different node; cleared peers and users before applying deltas",
-        )
-      }
+    // Peer deltas require a self node to establish which tailnet they belong to.
+    // Wait for InitailStatus or SelfChange to provide one.
+    if (next == null) {
+      return
     }
 
     notify.UserProfiles?.let { userProfiles.putAll(it) }
@@ -441,4 +465,15 @@ object Notifier {
         if (hostIfDifferent.isNotEmpty()) "$computedName ($hostIfDifferent)" else computedName
     return copy(ComputedName = computedName, ComputedNameWithHost = computedNameWithHost)
   }
+}
+
+internal fun Notify.nextSelfNodeUpdate(
+    previous: SelfNodeUpdate?,
+): SelfNodeUpdate? {
+  if (InitialStatus == null && SelfChange == null) return previous
+
+  return SelfNodeUpdate(
+      revision = (previous?.revision ?: 0L) + 1,
+      stableID = SelfChange?.StableID ?: InitialStatus?.Self?.ID,
+  )
 }
