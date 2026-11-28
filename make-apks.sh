@@ -29,7 +29,7 @@ notify_discord() {
   if (( elapsed >= 60 )); then
     duration="$((elapsed / 60))m $((elapsed % 60))s"
   fi
-  if [[ -f discord.txt ]]; then
+  if [[ "${ANDTAIL_SKIP_NOTIFY:-0}" != 1 && -f discord.txt ]]; then
     if (( status == 0 )); then
       title='AndTail APKS build succeeded'
       color=3066993

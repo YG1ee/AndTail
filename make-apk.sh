@@ -21,6 +21,7 @@ if [[ "${ANDTAIL_NIX_BUILD_ENV:-}" != 1 ]]; then
   exec nix develop . --command bash ./make-apk.sh "$@"
 fi
 
+build_stage="Signing configuration"
 notify_discord() {
   local status=$?
   local title color payload
@@ -40,8 +41,8 @@ notify_discord() {
       title='AndTail APK build failed'
       color=15158332
     fi
-    printf -v payload '{"username":"Build Bot","embeds":[{"title":"%s","color":%d,"fields":[{"name":"Duration","value":"%s","inline":true},{"name":"Exit code","value":"%d","inline":true}]}]}' \
-      "$title" "$color" "$duration" "$status"
+    printf -v payload '{"username":"Build Bot","embeds":[{"title":"%s","color":%d,"fields":[{"name":"Duration","value":"%s","inline":true},{"name":"Exit code","value":"%d","inline":true},{"name":"Stage","value":"%s","inline":true}]}]}' \
+      "$title" "$color" "$duration" "$status" "$build_stage"
     if ! curl --fail --silent --show-error --max-time 10 \
       -H 'Content-Type: application/json' \
       --data-binary "$payload" "$(<discord.txt)" >/dev/null; then
@@ -77,15 +78,16 @@ if [[ -z "${JKS_PASSWORD:-}" ]]; then
   exit 1
 fi
 
+build_stage="AAB/APKS generation"
 version="$(make -s artifact-version)"
 archive="$PWD/andtail-$version.apks"
 if [[ "$reuse" == true && -f "$archive" ]]; then
   echo "Reusing APKS: $archive"
 else
   if [[ "$reuse" == true ]]; then
-    bash ./make-apks.sh --reuse
+    ANDTAIL_SKIP_NOTIFY=1 bash ./make-apks.sh --reuse
   else
-    bash ./make-apks.sh
+    ANDTAIL_SKIP_NOTIFY=1 bash ./make-apks.sh
   fi
 fi
 if [[ ! -f "$archive" ]]; then
@@ -94,6 +96,7 @@ if [[ ! -f "$archive" ]]; then
 fi
 
 # Reused APKS still need SDK tools for alignment and signing.
+build_stage="Android Build Tools preparation"
 build_tools_version="$(sed -n 's/^androidBuildToolsVersion=//p' android/gradle.properties | tr -d '\r')"
 if [[ -z "$build_tools_version" ]]; then
   echo "Error: androidBuildToolsVersion is missing from android/gradle.properties" >&2
@@ -114,14 +117,18 @@ echo "Using Android Build Tools: $build_tools_dir"
 output="$PWD/andtail-$version.apk"
 
 umask 077
+build_stage="APK split extraction"
 temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/tailscale-apk.XXXXXXXX")"
 mkdir "$temp_dir/splits"
 for split in base-master.apk base-arm64_v8a.apk base-xxhdpi.apk; do
   unzip -p "$archive" "splits/$split" > "$temp_dir/splits/$split"
 done
 
+build_stage="APK merge"
 apkeditor m -i "$temp_dir/splits" -o "$temp_dir/merged.apk"
+build_stage="Alignment"
 "$zipalign" -P 16 -f 4 "$temp_dir/merged.apk" "$temp_dir/aligned.apk"
+build_stage="Signing"
 "$apksigner" sign \
   --ks "$JKS_PATH" \
   --ks-key-alias tailscale \
@@ -129,6 +136,9 @@ apkeditor m -i "$temp_dir/splits" -o "$temp_dir/merged.apk"
   --key-pass env:JKS_PASSWORD \
   --out "$temp_dir/signed.apk" \
   "$temp_dir/aligned.apk"
+build_stage="Verification"
 "$apksigner" verify --verbose "$temp_dir/signed.apk"
+build_stage="APK output"
 mv "$temp_dir/signed.apk" "$output"
 echo "APK: $output"
+build_stage="Completed"

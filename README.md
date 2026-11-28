@@ -256,8 +256,10 @@ regenerated; reused artifacts may not reflect source changes.
 
 If `discord.txt` exists in the repository root, its contents are used as a
 Discord webhook URL. Each script sends a success or failure notification with
-duration and exit code when it finishes. An APK build that invokes the APKS
-script can send two notifications. Notifications are optional; keep webhook
+duration and exit code when it finishes. An APK build suppresses notifications
+from its child APKS script and sends one notification for the overall result,
+including the current stage on failure (AAB/APKS generation, merge, alignment,
+signing, or verification). Notifications are optional; keep webhook
 URLs private and do not commit `discord.txt`.
 
 ### Signing configuration for APK build scripts
