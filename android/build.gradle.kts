@@ -26,7 +26,7 @@ android {
 
     versionCode = computeVersionCode()
     versionName =
-        project.file("../VERSION").readText().trim() +
+        project.file("../ANDTAIL_VERSION").readText().trim() +
             "+ts" +
             getVersionProperty("VERSION_SHORT") +
             ".g" +
