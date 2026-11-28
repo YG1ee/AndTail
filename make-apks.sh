@@ -25,19 +25,19 @@ notify_discord() {
   local status=$?
   local title color payload
   local elapsed=$SECONDS
-  local duration="${elapsed}초"
+  local duration="${elapsed}s"
   if (( elapsed >= 60 )); then
-    duration="$((elapsed / 60))분 $((elapsed % 60))초"
+    duration="$((elapsed / 60))m $((elapsed % 60))s"
   fi
   if [[ -f discord.txt ]]; then
     if (( status == 0 )); then
-      title='APKS 빌드 성공'
+      title='AndTail APKS build succeeded'
       color=3066993
     else
-      title='APKS 빌드 실패'
+      title='AndTail APKS build failed'
       color=15158332
     fi
-    printf -v payload '{"username":"Build Bot","embeds":[{"title":"%s","color":%d,"fields":[{"name":"소요 시간","value":"%s","inline":true},{"name":"종료 코드","value":"%d","inline":true}]}]}' \
+    printf -v payload '{"username":"Build Bot","embeds":[{"title":"%s","color":%d,"fields":[{"name":"Duration","value":"%s","inline":true},{"name":"Exit code","value":"%d","inline":true}]}]}' \
       "$title" "$color" "$duration" "$status"
     if ! curl --fail --silent --show-error --max-time 10 \
       -H 'Content-Type: application/json' \

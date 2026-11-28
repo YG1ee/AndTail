@@ -233,6 +233,33 @@ make install
 
 ## Building a release
 
+### APK and APKS build helpers
+
+With Nix installed and signing configured below, run either script from the
+repository root:
+
+```sh
+./make-apks.sh  # Build an AAB and a signed APKS archive
+./make-apk.sh   # Build AAB/APKS, then merge and sign an installable APK
+```
+
+Both scripts automatically enter the project's Nix environment, which provides
+Java and APKEditor. Missing Android SDK tools are installed into the configured
+SDK location. Outputs are `andtail-<version>.aab`, `andtail-<version>.apks`, and,
+for `make-apk.sh`, `andtail-<version>.apk`. The merged APK includes ARM64 and
+xxhdpi resources only, without locale-specific splits.
+
+By default, intermediate artifacts are rebuilt and outputs are overwritten.
+Pass `--reuse` to reuse a current-version AAB with `make-apks.sh`, or APKS
+(falling back to AAB) with `make-apk.sh`. The requested final output is always
+regenerated; reused artifacts may not reflect source changes.
+
+If `discord.txt` exists in the repository root, its contents are used as a
+Discord webhook URL. Each script sends a success or failure notification with
+duration and exit code when it finishes. An APK build that invokes the APKS
+script can send two notifications. Notifications are optional; keep webhook
+URLs private and do not commit `discord.txt`.
+
 ### Signing configuration for APK build scripts
 
 `make-apks.sh` and `make-apk.sh` read `JKS_PATH` and `JKS_PASSWORD` from the
