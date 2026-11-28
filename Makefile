@@ -170,7 +170,7 @@ $(DEBUG_APK): libtailscale debug-symbols version gradle-dependencies build-unstr
 .PHONY: release
 release: jarsign-env $(RELEASE_AAB)
 	@jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore $(JKS_PATH) -storepass $(JKS_PASSWORD) $(RELEASE_AAB) tailscale
-	@version="$$( $(MAKE) -s artifact-version )"; cp "$(RELEASE_AAB)" "tailscale-release-$$version.aab"
+	@version="$$( $(MAKE) -s artifact-version )"; output="$${RELEASE_COPY_PATH:-tailscale-release-$$version.aab}"; if [ "$(RELEASE_AAB)" != "$$output" ]; then cp "$(RELEASE_AAB)" "$$output"; fi
 
 # Builds the release AAB and signs it (androidTV variant)
 .PHONY: release-tv

@@ -233,6 +233,77 @@ make install
 
 ## Building a release
 
+### APK and APKS build helpers
+
+With Nix installed and signing configured below, run either script from the
+repository root:
+
+```sh
+./make-apks.sh  # Build an AAB and a signed APKS archive
+./make-apk.sh   # Build AAB/APKS, then merge and sign an installable APK
+```
+
+Both scripts automatically enter the project's Nix environment, which provides
+Java and APKEditor. Missing Android SDK tools are installed into the configured
+SDK location. All release outputs are written to the Git-ignored `dist/`
+directory: `andtail-<version>.aab`, `andtail-<version>.apks`, and,
+for `make-apk.sh`, `andtail-<version>.apk`. The merged APK includes ARM64 and
+xxhdpi resources only, without locale-specific splits.
+
+Both scripts also print and write checksum and info files alongside their
+final output: `.apk.sha256` / `.apk.info.txt` for APK, and
+`.apks.sha256` / `.apks.info.txt` for APKS. Run
+`sha256sum -c andtail-<version>.apk.sha256` (or the corresponding APKS command)
+from `dist/` to check a download. The info files record package/version and
+SDK metadata, public signing certificate information, and the current checkout
+commit and tracked working tree state. APK info includes ABI metadata; APKS
+info lists the included APK splits and verifies the base APK's signature.
+Checkout information does not establish artifact provenance,
+especially when reusing earlier inputs.
+
+By default, intermediate artifacts are rebuilt and outputs are overwritten.
+Pass `--reuse` to reuse a current-version AAB in `dist/` with `make-apks.sh`, or APKS
+(falling back to AAB) with `make-apk.sh`. The requested final output is always
+regenerated; reused artifacts may not reflect source changes.
+
+If `discord.txt` exists in the repository root, its contents are used as a
+Discord webhook URL. Each script sends a success or failure notification with
+duration and exit code when it finishes. An APK build suppresses notifications
+from its child APKS script and sends one notification for the overall result,
+including the current stage on failure (AAB/APKS generation, merge, alignment,
+signing, or verification). Notifications are optional; keep webhook
+URLs private and do not commit `discord.txt`.
+
+### Signing configuration for APK build scripts
+
+`make-apks.sh` and `make-apk.sh` read `JKS_PATH` and `JKS_PASSWORD` from the
+environment. If either variable is missing or empty, they source `.env.andtail`
+from the repository root, preserving nonempty values supplied through the
+environment. The keystore must contain
+a key with the alias `tailscale`, using the same password for the key and
+keystore.
+
+For local builds, create `.env.andtail` in the repository root:
+
+```sh
+JKS_PATH="$HOME/.andtail/release.jks"
+JKS_PASSWORD='replace-with-your-password'
+```
+
+Restrict the credentials file and keystore permissions to `600`, then run:
+
+```sh
+chmod 600 .env.andtail
+./make-apk.sh
+```
+
+The file is Git-ignored and uses shell syntax; source only trusted content.
+The variables are inherited by build subprocesses but are not retained in the
+calling shell. In CI, supply both variables through secret environment
+variables and provision the keystore separately; no credentials file is needed.
+
+### Release version and bundles
+
 The Android version name uses the version in `ANDTAIL_VERSION` followed by the
 Tailscale dependency's version and commit hash, for example
 `1.10.0+ts1.105.280.ge0d532cca`.

@@ -24,11 +24,13 @@ android/local.properties
 
 # Output files from the Makefile:
 *.apk
+*.apk.sha256
+*.apk.info.txt
 *.aab
 *.apks
 
 # Signing key
-tailscale.jks
+**/*.jks
 
 # Discord webhook URL
 /discord.txt
@@ -69,3 +71,5 @@ tailscale.version
 
 # local tmp folder
 .tmp/
+/.env.andtail
+/dist/

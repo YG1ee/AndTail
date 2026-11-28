@@ -15,7 +15,16 @@
         let
           pkgs = import nixpkgs { inherit system; };
 
+          apkeditorJar = pkgs.fetchurl {
+            url = "https://github.com/REAndroid/APKEditor/releases/download/V1.4.9/APKEditor-1.4.9.jar";
+            hash = "sha256-qc1A34GIRUVr5taW3mEQyJ7fSwoFgMuDQ47Wslo2bmc=";
+          };
+          apkeditor = pkgs.writeShellScriptBin "apkeditor" ''
+            exec "${pkgs.jdk21}/bin/java" -jar "${apkeditorJar}" "$@"
+          '';
+
           commonPackages = with pkgs; [
+            apkeditor
             bash
             bundletool
             cacert
@@ -45,9 +54,10 @@
 
           shellProfile = ''
             export JAVA_HOME="${pkgs.jdk21.home}"
+            export ANDTAIL_NIX_BUILD_ENV=1
             export ANDROID_SDK_ROOT="''${ANDROID_SDK_ROOT:-''${ANDROID_HOME:-$HOME/${if pkgs.stdenv.isDarwin then "Library/Android/sdk" else "Android/Sdk"}}}"
             export ANDROID_HOME="''${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-            export PATH="$PWD/tool:$PWD/android/build/go/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+            export PATH="$JAVA_HOME/bin:$PWD/tool:$PWD/android/build/go/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 
             export GOTOOLCHAIN=local
             export TS_USE_TOOLCHAIN=1
