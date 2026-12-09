@@ -3,9 +3,9 @@ module github.com/tailscale/tailscale-android
 go 1.27.4
 
 require (
-	github.com/tailscale/wireguard-go v0.0.0-20261121000637-a8c4fbf26d6c
+	github.com/tailscale/wireguard-go v0.0.0-20261204003109-5d2f71d36889
 	golang.org/x/mobile v0.0.0-20240806205939-81131f6468ab
-	tailscale.com v1.107.0-pre.0.20261124123425-6dce0b211825
+	tailscale.com v1.106.4
 )
 
 require (
