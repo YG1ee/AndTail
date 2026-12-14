@@ -20,6 +20,13 @@ upstream code incorporated at commit
   report when an exit node cannot be applied.
 - **UI fixes:** improve spacing and fix the clipped split tunneling loading
   indicator.
+- **AndTail update warnings:** compare the installed version with the latest
+  stable AndTail GitHub release (checked every 6 hours) and show an update
+  warning only when a newer release exists. Upstream Tailscale update warnings
+  are replaced; other health warnings are kept.
+- **Taildrop share fix:** load shared files off the main thread and discard
+  the previous selection when a new share intent arrives, so stale files are
+  not sent.
 - **Separate application ID:** use `com.yg1ee.andtail` instead of
   `com.tailscale.ipn`.
 - **Fork versioning:** combine `ANDTAIL_VERSION` with the Tailscale dependency's
