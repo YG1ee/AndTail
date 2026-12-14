@@ -30,31 +30,32 @@ import androidx.lifecycle.lifecycleScope
 import com.tailscale.ipn.ui.dataSource.TaildropDataSourceImpl
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.theme.AppTheme
-import com.tailscale.ipn.ui.util.set
 import com.tailscale.ipn.ui.util.universalFit
 import com.tailscale.ipn.ui.view.TaildropView
 import com.tailscale.ipn.util.InlineShare
+import com.tailscale.ipn.util.ShareIntentLoader
 import com.tailscale.ipn.util.TSLog
 import kotlin.random.Random
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // ShareActivity is the entry point for Taildrop share intents
 class ShareActivity : ComponentActivity() {
   private val TAG = ShareActivity::class.simpleName
 
-  private val requestedTransfers: StateFlow<List<Ipn.OutgoingFile>> = MutableStateFlow(emptyList())
+  private val shareIntentLoader by lazy {
+    ShareIntentLoader(lifecycleScope, loadFiles = ::loadFiles)
+  }
 
   @OptIn(ExperimentalMaterial3Api::class)
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // Load once per intent, not onStart: an existing singleTask activity receives
+    // its replacement intent after restarting.
+    App.get()
+    shareIntentLoader.load(intent)
     setContent {
       val dataSource = remember {
         TaildropDataSourceImpl(
-            requestedTransfers = requestedTransfers,
+            requestedTransfers = shareIntentLoader.requestedTransfers,
             context = applicationContext,
             applicationScope = (application as App).applicationScope,
         )
@@ -86,26 +87,14 @@ class ShareActivity : ComponentActivity() {
     }
   }
 
-  override fun onStart() {
-    super.onStart()
-    // Ensure our app instance is initialized
-    App.get()
-    lifecycleScope.launch { withContext(Dispatchers.IO) { loadFiles() } }
-  }
-
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    loadFiles()
+    shareIntentLoader.load(intent)
   }
 
   // Loads the files from the intent.
-  fun loadFiles() {
-    if (intent == null) {
-      TSLog.e(TAG, "Share failure - No intent found")
-      return
-    }
-
+  private fun loadFiles(intent: Intent): List<Ipn.OutgoingFile> {
     val act = intent.action
 
     val uris: List<Uri?>? =
@@ -159,7 +148,7 @@ class ShareActivity : ComponentActivity() {
       TSLog.e(TAG, "Share failure - no files extracted from intent")
     }
 
-    requestedTransfers.set(pendingFiles)
+    return pendingFiles
   }
 
   private fun inlineShareFromIntent(intent: Intent): Ipn.OutgoingFile? {

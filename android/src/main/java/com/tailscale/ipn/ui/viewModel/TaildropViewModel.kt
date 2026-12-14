@@ -152,6 +152,10 @@ class TaildropViewModel(
 
   // Commences the file transfer to the specified node iff
   fun share(node: Tailcfg.Node) {
+    // A replacement share clears the selection while its metadata is loading.
+    val files = requestedTransfers.value
+    if (files.isEmpty()) return
+
     if (node.Online != true) {
       _showDialog.value = ErrorDialogType.SHARE_DEVICE_NOT_CONNECTED
       return
@@ -162,7 +166,7 @@ class TaildropViewModel(
     // share content hashes identically.
     if (transfers.value.any { it.PeerID == node.StableID && !it.Finished }) return
 
-    val preparedTransfers = requestedTransfers.value.map { it.prepare(node.StableID) }
+    val preparedTransfers = files.map { it.prepare(node.StableID) }
     currentTransferIDs.value += preparedTransfers.map { it.ID }
 
     dataSource.sendFiles(node, preparedTransfers) {
