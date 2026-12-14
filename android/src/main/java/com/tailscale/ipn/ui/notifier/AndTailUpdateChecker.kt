@@ -27,7 +27,7 @@ class AndTailUpdateChecker(private val context: Context, private val scope: Coro
   private companion object {
     const val TAG = "AndTailUpdateChecker"
     const val LATEST_RELEASE_URL = "https://api.github.com/repos/YG1ee/AndTail/releases/latest"
-    const val CHECK_INTERVAL_MS = 15 * 60 * 1000L
+    const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
     const val TIMEOUT_MS = 5000
     val json = Json { ignoreUnknownKeys = true }
   }
