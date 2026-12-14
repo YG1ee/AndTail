@@ -755,7 +755,11 @@ class MainActivity : ComponentActivity() {
     super.onResume()
     val restrictionsManager =
         this.getSystemService(Context.RESTRICTIONS_SERVICE) as RestrictionsManager
-    lifecycleScope.launch(Dispatchers.IO) { MDMSettings.update(App.get(), restrictionsManager) }
+    lifecycleScope.launch(Dispatchers.IO) {
+      val app = App.get()
+      app.andTailUpdateChecker.refresh()
+      MDMSettings.update(app, restrictionsManager)
+    }
   }
 
   override fun onStop() {

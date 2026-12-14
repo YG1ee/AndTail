@@ -242,6 +242,45 @@ class HealthNotifierTest {
   }
 
   @Test
+  fun andTailReleaseReplacesUpstreamUpdateWarnings() = runTest {
+    val update =
+        UnhealthyState(
+            WarnableCode = "andtail-update-available",
+            Severity = Health.Severity.low,
+            Title = "AndTail update available",
+            Text = "AndTail 1.10.6 is available.",
+        )
+    val healthFlow =
+        MutableStateFlow<Health.State?>(
+            healthState(
+                update.copy(WarnableCode = "update-available"),
+                update.copy(
+                    WarnableCode = "security-update-available",
+                    Severity = Health.Severity.medium,
+                ),
+            )
+        )
+    val andTailUpdate = MutableStateFlow<UnhealthyState?>(null)
+    val notifier =
+        HealthNotifier(
+            healthFlow,
+            MutableStateFlow(Ipn.State.Running),
+            backgroundScope,
+            andTailUpdate,
+        )
+    settle()
+    assertNull(notifier.currentIcon.value)
+
+    andTailUpdate.value = update
+    settle()
+    assertEquals(setOf(update), notifier.currentWarnings.value)
+
+    andTailUpdate.value = null
+    settle()
+    assertNull(notifier.currentIcon.value)
+  }
+
+  @Test
   fun iconSetForConnectivityImpactingWarning() = runTest {
     val (healthFlow, _, notifier) = createRunningNotifier()
 

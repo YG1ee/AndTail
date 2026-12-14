@@ -349,6 +349,8 @@
     <string name="mullvad_info_title">Mullvad VPN is not configured</string>
     <string name="the_mullvad_vpn_logo">The Mullvad VPN logo</string>
     <string name="health_warnings">Health warnings</string>
+    <string name="andtail_update_available">AndTail update available</string>
+    <string name="andtail_update_description">AndTail %2$s is available on GitHub. You are running %1$s.</string>
     <string name="no_issues_found">No issues found</string>
     <string name="tailscale_is_operating_normally">AndTail is operating normally.</string>
 

@@ -30,6 +30,7 @@ import com.tailscale.ipn.mdm.MDMSettingsChangedReceiver
 import com.tailscale.ipn.ui.localapi.Client
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.model.Netmap
+import com.tailscale.ipn.ui.notifier.AndTailUpdateChecker
 import com.tailscale.ipn.ui.notifier.FavoritesManager
 import com.tailscale.ipn.ui.notifier.HealthNotifier
 import com.tailscale.ipn.ui.notifier.Notifier
@@ -91,6 +92,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
 
   private val appViewModelStore: ViewModelStore by lazy { ViewModelStore() }
   var healthNotifier: HealthNotifier? = null
+  val andTailUpdateChecker by lazy { AndTailUpdateChecker(this, applicationScope) }
   lateinit var favoritesManager: FavoritesManager
 
   override fun getInstallSource(): String = AppSourceChecker.getInstallSource(this)
@@ -181,7 +183,13 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     } else {
       startLibtailscale(this.filesDir.absolutePath, hardwareAttestation)
     }
-    healthNotifier = HealthNotifier(Notifier.health, Notifier.state, applicationScope)
+    healthNotifier =
+        HealthNotifier(
+            Notifier.health,
+            Notifier.state,
+            applicationScope,
+            andTailUpdateChecker.warning,
+        )
     favoritesManager = FavoritesManager(Notifier.state, Notifier.netmap, applicationScope)
     connectivityManager = this.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     NetworkChangeCallback.monitorDnsChanges(connectivityManager, dns)

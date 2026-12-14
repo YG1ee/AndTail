@@ -20,6 +20,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
@@ -31,12 +32,14 @@ class HealthNotifier(
     healthStateFlow: StateFlow<Health.State?>,
     ipnStateFlow: StateFlow<Ipn.State>,
     scope: CoroutineScope,
+    andTailUpdate: StateFlow<UnhealthyState?> = MutableStateFlow(null),
 ) {
   companion object {
     const val HEALTH_CHANNEL_ID = "tailscale-health"
   }
 
   private val TAG = "health"
+  private val upstreamUpdateCodes = setOf("update-available", "security-update-available")
   private val ignoredWarnableCodes: Set<String> =
       setOf(
           // Ignored on Android because installing unstable takes quite some effort
@@ -61,10 +64,11 @@ class HealthNotifier(
       ipnStateFlow
           .flatMapLatest { ipnState ->
             if (ipnState == Ipn.State.Running) {
-              healthStateFlow
-                  .distinctUntilChanged { old, new ->
-                    old?.Warnings.orEmpty() == new?.Warnings.orEmpty()
+              combine(healthStateFlow, andTailUpdate) { health, update ->
+                    val warnings = health?.Warnings.orEmpty() - upstreamUpdateCodes
+                    if (update == null) warnings else warnings + (update.WarnableCode to update)
                   }
+                  .distinctUntilChanged()
                   .debounce(3000)
             } else {
               TSLog.d(TAG, "Ignoring and dropping all health messages in state $ipnState")
@@ -72,14 +76,14 @@ class HealthNotifier(
               emptyFlow()
             }
           }
-          .collect { health ->
-            TSLog.d(TAG, "Health updated: ${health?.Warnings?.keys?.sorted()}")
-            health?.Warnings?.values?.filterNotNull()?.toTypedArray()?.let(::notifyHealthUpdated)
+          .collect { warnings ->
+            TSLog.d(TAG, "Health updated: ${warnings.keys.sorted()}")
+            notifyHealthUpdated(warnings.values.filterNotNull())
           }
     }
   }
 
-  private fun notifyHealthUpdated(warnings: Array<UnhealthyState>) {
+  private fun notifyHealthUpdated(warnings: List<UnhealthyState>) {
     val warningsBeforeAdd = currentWarnings.value
     val currentWarnableCodes = warnings.map { it.WarnableCode }.toSet()
     val addedWarnings: MutableSet<UnhealthyState> = mutableSetOf()
