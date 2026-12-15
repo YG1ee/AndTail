@@ -64,6 +64,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
 
   companion object {
     const val FILE_CHANNEL_ID = "tailscale-files"
+    const val SEND_CHANNEL_ID = "tailscale-files-send"
     const val KEY_EXPIRY_CHANNEL_ID = "tailscale-key-expiry"
     const val KEY_EXPIRY_NOTIFICATION_ID = 3
     // Key to store the SAF URI in EncryptedSharedPreferences.
@@ -128,6 +129,12 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
         getString(R.string.taildrop_file_transfers),
         getString(R.string.notifications_delivered_when_a_file_is_received_using_taildrop),
         NotificationManagerCompat.IMPORTANCE_DEFAULT,
+    )
+    createNotificationChannel(
+        SEND_CHANNEL_ID,
+        getString(R.string.taildrop_send_channel_name),
+        getString(R.string.taildrop_send_channel_description),
+        NotificationManagerCompat.IMPORTANCE_LOW,
     )
     createNotificationChannel(
         HealthNotifier.HEALTH_CHANNEL_ID,

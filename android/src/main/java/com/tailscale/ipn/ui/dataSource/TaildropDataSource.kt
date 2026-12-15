@@ -9,6 +9,7 @@ import com.tailscale.ipn.ui.localapi.Client
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.model.Tailcfg
 import com.tailscale.ipn.ui.notifier.Notifier
+import com.tailscale.ipn.ui.notifier.TaildropSendNotifier
 import com.tailscale.ipn.util.TaildropUsageTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -77,7 +78,16 @@ class TaildropDataSourceImpl(
       files: List<Ipn.OutgoingFile>,
       completionHandler: (Result<String>) -> Unit,
   ) {
+    val notifier =
+        TaildropSendNotifier(
+            appContext,
+            applicationScope,
+            peer.ComputedName ?: peer.Name,
+            files,
+        )
+    notifier.start()
     Client(applicationScope).putTaildropFiles(appContext, peer.StableID, files) { result ->
+      notifier.finish(result.isSuccess)
       result.onSuccess {
         val userID = Notifier.netmap.value?.SelfNode?.User ?: 0L
         TaildropUsageTracker.updateLastUsed(appContext, userID, peer.StableID)

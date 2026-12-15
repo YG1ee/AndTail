@@ -295,7 +295,18 @@
     <string name="body_open_tailscale">Tap here to open AndTail.</string>
 
     <!-- Strings describing notification channels -->
-    <string name="taildrop_file_transfers">Taildrop file transfers</string>
+    <string name="taildrop_file_transfers">Taildrop received files</string>
+    <string name="taildrop_send_channel_name">Taildrop send status</string>
+    <string name="taildrop_send_channel_description">Progress and results of files you send with Taildrop.</string>
+    <string name="taildrop_send_progress_title">Sending to %1$s</string>
+    <string name="taildrop_send_in_progress">Sending…</string>
+    <string name="taildrop_send_speed">%1$s/s</string>
+    <string name="taildrop_send_file_count">%1$d of %2$d files</string>
+    <string name="taildrop_send_done_title">Sent to %1$s</string>
+    <string name="taildrop_send_done_body_one">1 file sent</string>
+    <string name="taildrop_send_done_body_many">%1$d files sent</string>
+    <string name="taildrop_send_failed_title">Failed to send to %1$s</string>
+    <string name="taildrop_send_failed_body">Some files were not sent. Please try again.</string>
     <string name="vpn_status">VPN status</string>
     <string name="vpn_start">VPN start</string>
     <string name="notifications_delivered_when_user_interaction_is_required_to_establish_the_vpn_tunnel">Notifications delivered when user interaction is required to establish the VPN tunnel.</string>
