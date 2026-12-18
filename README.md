@@ -27,6 +27,12 @@ upstream code incorporated at commit
 - **Taildrop share fix:** load shared files off the main thread and discard
   the previous selection when a new share intent arrives, so stale files are
   not sent.
+- **Taildrop send progress notifications:** show outgoing transfers in a
+  silent "Taildrop send status" notification channel, with percentage, transfer
+  speed, and file count. The progress notification is replaced by a completion
+  or failure result when the send finishes. The existing channel is renamed
+  "Taildrop received files", so send status can be turned off without affecting
+  received-file alerts.
 - **Separate application ID:** use `com.yg1ee.andtail` instead of
   `com.tailscale.ipn`.
 - **Fork versioning:** combine `ANDTAIL_VERSION` with the Tailscale dependency's
